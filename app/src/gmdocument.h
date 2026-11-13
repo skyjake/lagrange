@@ -191,11 +191,13 @@ int         advanceToLoc_GmRun      (const iGmRun *, const char *loc); /* from t
 
 iDeclareType(GmInlineLink)
 
-/* A `[n]` reference in the text, pointing to a later link whose label begins with `[n]`. */
+/* A `[n]` reference in the text, pointing to the first following link whose label begins with
+   `[n]`, or text line that begins with `[n]`. */
 struct Impl_GmInlineLink {
-    size_t    start; /* source offsets */
+    size_t    start;    /* source offsets */
     size_t    end;
-    iGmLinkId linkId; /* zero if unresolved */
+    uint32_t  footnote; /* 1-based index of the target; zero if unresolved */
+    iGmLinkId linkId;   /* zero if the target is a text line */
 };
 
 enum iGmPreMetaFlag {

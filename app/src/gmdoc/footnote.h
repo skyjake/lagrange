@@ -29,7 +29,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "impl.h"
 
 void    resetFootnotes_GmDocument_              (iGmDocument *); /* when parsing begins */
-void    addInlineLinks_GmDocument_              (iGmDocument *, iRangecc text);
+void    addInlineLinks_GmDocument_              (iGmDocument *, iRangecc line,
+                                                 enum iGmLineType type); /* text, bullet, or quote */
 void    addFootnote_GmDocument_                 (iGmDocument *, iGmLinkId linkId); /* resolves earlier references */
 void    dismissRewrappedFootnotes_GmDocument_   (iGmDocument *); /* before layout */
 void    addFootnoteBlocks_Typesetter_           (iTypesetter *, size_t numRunsAdded);

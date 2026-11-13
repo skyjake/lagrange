@@ -400,7 +400,7 @@ static void parseLine_GmDocument_(iGmDocument *d, iRangecc line, const iArray *o
                        &(iGmHeading){ .text = heading, .level = type - heading1_GmLineType });
     }
     else if (p->hasFootnotes) {
-        addInlineLinks_GmDocument_(d, line);
+        addInlineLinks_GmDocument_(d, line, type);
     }
     if (d->origFormat == markdown_SourceFormat && isHRule_Rangecc_(line)) {
         return;
@@ -474,7 +474,7 @@ void parsePre_GmDocument_(iGmDocument *d, uint16_t preId) {
 }
 
 iBool resolveInlineLink_GmDocument_(iGmDocument *d, size_t index) {
-    while (!constValue_Array(&d->inlineLinks, index, iGmInlineLink).linkId) {
+    while (!constValue_Array(&d->inlineLinks, index, iGmInlineLink).footnote) {
         if (!parseNextLine_GmDocument_(d)) {
             return iFalse;
         }

@@ -35,7 +35,7 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
     const iRanges refs = inlineLinksIn_GmDocument(d->doc, run->text);
     for (size_t i = refs.start; i < refs.end; i++) {
         const iGmInlineLink *ref = inlineLink_GmDocument(d->doc, i);
-        if (!ref->linkId) {
+        if (!ref->footnote) {
             continue;
         }
         iRangecc text = inlineLinkRange_GmDocument(d->doc, i);
@@ -60,7 +60,8 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
             if (numChars > 1) {
                 ink.size.x += (numChars - 1) * (x1 - x0 - natural) / numChars;
             }
-            rect = expanded_Rect(moved_Rect(ink, textRect.pos), init_I2(gap_Text / 2, gap_Text / 4));
+            rect = expanded_Rect(moved_Rect(ink, textRect.pos),
+                                 init_I2(gap_Text / 2, gap_Text / 4));
             framePos.x = mid_Rect(rect).x - left_Rect(vis) - width_Rect(vis) / 2;
         }
         pushBack_Array(&d->visibleInlineLinks,
@@ -150,7 +151,9 @@ void drawInlineLinks_DocumentView_(const iDocumentView *d, iPaint *p, const iGmR
                                 visPos,
                                 drawBoundWidth_GmRun(run),
                                 isJustified_GmRun(run),
-                                linkColor_GmDocument(d->doc, vis->linkId, textHover_GmLinkPart),
+                                vis->linkId ? linkColor_GmDocument(d->doc, vis->linkId,
+                                                                   textHover_GmLinkPart)
+                                            : tmLinkTextHover_ColorId,
                                 run->text);
             unsetClip_Paint(p);
         }

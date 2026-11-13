@@ -50,9 +50,10 @@ iDeclareTypeConstruction(GmLink)
 
 iDeclareType(GmFootnote)
 
-/* A link whose label begins with `[n]`. Ranges are source offsets. */
+/* A link whose label begins with `[n]`, or a text line that begins with `[n]`. Ranges are source
+   offsets. */
 struct Impl_GmFootnote {
-    iGmLinkId linkId;
+    iGmLinkId linkId;     /* zero for a text line */
     size_t    labelStart; /* after the `[n]`; empty if it only repeats the URL */
     size_t    labelEnd;
 };

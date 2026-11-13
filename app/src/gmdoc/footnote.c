@@ -69,68 +69,92 @@ static iBool isFootnoteLabelSeparator_Char_(iChar c) {
            c == '|' || c == 0x2013 /* en dash */ || c == 0x2014 /* em dash */;
 }
 
-static const iGmFootnote *footnote_GmDocument_(const iGmDocument *d, iGmLinkId linkId) {
-    size_t lo = 0, hi = size_Array(&d->footnotes);
-    while (lo < hi) {
-        const size_t       mid = (lo + hi) / 2;
-        const iGmFootnote *fn  = constAt_Array(&d->footnotes, mid);
-        if (fn->linkId == linkId) {
-            return fn;
+static iRangecc footnoteLabel_(const char *start, const char *end) {
+    /* The label follows the `[n]` and any separators. */
+    iRangecc label = { start, end };
+    while (label.start < label.end) {
+        iChar     ch;
+        const int len = decodeBytes_MultibyteChar(label.start, label.end, &ch);
+        if (len <= 0 || !isFootnoteLabelSeparator_Char_(ch)) {
+            break;
         }
-        if (fn->linkId < linkId) {
-            lo = mid + 1;
-        }
-        else {
-            hi = mid;
-        }
+        label.start += len;
     }
-    return NULL;
+    trimEnd_Rangecc(&label);
+    return label;
+}
+
+static void registerFootnote_GmDocument_(iGmDocument *d, uint32_t number, iGmLinkId linkId,
+                                         iRangecc label) {
+    /* References before the footnote that are still unresolved point to it. */
+    const char *srcStart = constBegin_String(&d->source);
+    pushBack_Array(&d->footnotes,
+                   &(iGmFootnote){ .linkId     = linkId,
+                                   .labelStart = label.start - srcStart,
+                                   .labelEnd   = label.end - srcStart });
+    const uint32_t footnote = size_Array(&d->footnotes);
+    const iRanges  pending  = locateRange_SortedArray(
+        d->pendingInlineLinks, &(iPendingInlineLink){ .number = number },
+        cmpNumber_PendingInlineLink_);
+    if (!isEmpty_Range(&pending)) {
+        for (size_t i = pending.start; i < pending.end; i++) {
+            const iPendingInlineLink *p   = constAt_SortedArray(d->pendingInlineLinks, i);
+            iGmInlineLink            *ref = at_Array(&d->inlineLinks, p->index);
+            ref->footnote = footnote;
+            ref->linkId   = linkId;
+        }
+        removeRange_SortedArray(d->pendingInlineLinks, pending);
+        d->inlineLinksGen++;
+    }
 }
 
 static int addFootnoteBlock_Typesetter_(iTypesetter *d, size_t layoutPos, int top,
                                         size_t inlineLink, uint16_t footnoteId) {
     /* Inserts the runs of a footnote block and returns its height. */
-    iGmDocument          *doc   = d->doc;
-    const iDocumentStyle *style = d->style;
-    const iGmInlineLink  *ref   = constAt_Array(&doc->inlineLinks, inlineLink);
-    const iGmFootnote    *fn    = footnote_GmDocument_(doc, ref->linkId);
-    if (!fn) {
-        return 0;
-    }
-    const iGmLink *link    = constAt_PtrArray(&doc->links, ref->linkId - 1);
-    const char    *src     = constBegin_String(&doc->source);
-    const iInt2    margin  = preRunMargin_GmDocument(doc, 0);
-    const int      indent  = style->indents[text_GmLineType] * gap_Text;
-    const int      width   = doc->size.x - indent - style->rightMargins[text_GmLineType] * gap_Text;
-    const int      bandTop = top + gap_Text;
+    iGmDocument          *doc     = d->doc;
+    const iDocumentStyle *style   = d->style;
+    const iGmInlineLink  *ref     = constAt_Array(&doc->inlineLinks, inlineLink);
+    const iGmFootnote    *fn      = constAt_Array(&doc->footnotes, ref->footnote - 1);
+    const char           *src     = constBegin_String(&doc->source);
+    const iInt2           margin  = preRunMargin_GmDocument(doc, 0);
+    const int             indent  = style->indents[text_GmLineType] * gap_Text;
+    const int             bandTop = top + gap_Text;
+    const int             width   =
+        doc->size.x - indent - style->rightMargins[text_GmLineType] * gap_Text;
     iArray block;
     init_Array(&block, sizeof(iGmRun));
     iGmRun frame = { .flags     = decoration_GmRunFlag,
                      .mediaType = footnote_GmRunMediaType,
                      .mediaId   = footnoteId };
     pushBack_Array(&block, &frame);
-    iGmRun run = { .linkId    = ref->linkId,
-                   .font      = style->fonts[link_GmLineType],
-                   .color     = style->colors[link_GmLineType],
-                   .lineType  = link_GmLineType,
-                   .mediaType = footnote_GmRunMediaType,
+    iGmRun run = { .mediaType = footnote_GmRunMediaType,
                    .mediaId   = footnoteId,
                    .flags     = notJustified_GmRunFlag };
-    if (!d->isMono && !d->prefs->boldLinkVisited.value &&
-        link->flags & visited_GmLinkFlag) {
-        run.font = style->fonts[text_GmLineType];
+    int y = bandTop + margin.y;
+    if (fn->linkId) {
+        /* The link is shown like a link line. */
+        const iGmLink *link       = constAt_PtrArray(&doc->links, fn->linkId - 1);
+        const int      linkIndent = style->indents[link_GmLineType] * gap_Text;
+        run.linkId   = fn->linkId;
+        run.font     = style->fonts[link_GmLineType];
+        run.color    = style->colors[link_GmLineType];
+        run.lineType = link_GmLineType;
+        if (!d->isMono && !d->prefs->boldLinkVisited.value &&
+            link->flags & visited_GmLinkFlag) {
+            run.font = style->fonts[text_GmLineType];
+        }
+        const iGmRun icon =
+            linkIcon_Typesetter_(d, &run, init_I2(0, y), style->indents[link_GmLineType]);
+        pushBack_Array(&block, &icon);
+        y = typesetText_Typesetter_(d, &block, &run, link->urlRange, y, linkIndent,
+                                    width - (linkIndent - indent), anyCharacter_WrapTextMode);
+        if (fn->labelEnd > fn->labelStart) {
+            /* Same margin as between a link line and text. */
+            y += iMax(style->topMargins[text_GmLineType], style->bottomMargins[link_GmLineType]) *
+                 lineHeight_Text(style->fonts[text_GmLineType]) * d->prefs->lineSpacing.value;
+        }
     }
-    const int    linkIndent = style->indents[link_GmLineType] * gap_Text;
-    int          y          = bandTop + margin.y;
-    const iGmRun icon =
-        linkIcon_Typesetter_(d, &run, init_I2(0, y), style->indents[link_GmLineType]);
-    pushBack_Array(&block, &icon);
-    y = typesetText_Typesetter_(d, &block, &run, link->urlRange, y, linkIndent,
-                                width - (linkIndent - indent), anyCharacter_WrapTextMode);
     if (fn->labelEnd > fn->labelStart) {
-        /* Same margin as between a link line and text. */
-        y += iMax(style->topMargins[text_GmLineType], style->bottomMargins[link_GmLineType]) *
-             lineHeight_Text(style->fonts[text_GmLineType]) * d->prefs->lineSpacing.value;
         run.linkId   = 0;
         run.font     = style->fonts[text_GmLineType];
         run.color    = style->colors[text_GmLineType];
@@ -157,11 +181,20 @@ void resetFootnotes_GmDocument_(iGmDocument *d) {
     d->inlineLinksGen++;
 }
 
-void addInlineLinks_GmDocument_(iGmDocument *d, iRangecc text) {
+void addInlineLinks_GmDocument_(iGmDocument *d, iRangecc line, enum iGmLineType type) {
     const char *srcStart = constBegin_String(&d->source);
-    for (const char *pos = text.start; pos < text.end; pos++) {
-        uint32_t    number;
-        const char *end = parseReference_(pos, text.end, &number);
+    uint32_t    number;
+    const char *prefixEnd;
+    if (type == text_GmLineType && (prefixEnd = parseReference_(line.start, line.end, &number))) {
+        /* A text line that begins with `[n]` is a footnote, not a reference. */
+        const iRangecc label = footnoteLabel_(prefixEnd, line.end);
+        if (!isEmpty_Range(&label)) {
+            registerFootnote_GmDocument_(d, number, 0, label);
+        }
+        line.start = prefixEnd;
+    }
+    for (const char *pos = line.start; pos < line.end; pos++) {
+        const char *end = parseReference_(pos, line.end, &number);
         if (end) {
             pushBack_Array(&d->inlineLinks,
                            &(iGmInlineLink){ .start = pos - srcStart, .end = end - srcStart });
@@ -174,41 +207,19 @@ void addInlineLinks_GmDocument_(iGmDocument *d, iRangecc text) {
 }
 
 void addFootnote_GmDocument_(iGmDocument *d, iGmLinkId linkId) {
-    /* References before the link that are still unresolved point to it. */
     const iGmLink *link = constAt_PtrArray(&d->links, linkId - 1);
     uint32_t       number;
-    const char    *prefixEnd = parseReference_(link->labelRange.start, link->labelRange.end, &number);
+    const char    *prefixEnd =
+        parseReference_(link->labelRange.start, link->labelRange.end, &number);
     if (!prefixEnd) {
         return;
     }
-    iRangecc label = { prefixEnd, link->labelRange.end };
-    while (label.start < label.end) {
-        iChar     ch;
-        const int len = decodeBytes_MultibyteChar(label.start, label.end, &ch);
-        if (len <= 0 || !isFootnoteLabelSeparator_Char_(ch)) {
-            break;
-        }
-        label.start += len;
-    }
-    if (equalRange_Rangecc(label, link->urlRange) || equal_Rangecc(label, cstr_String(&link->url))) {
+    iRangecc label = footnoteLabel_(prefixEnd, link->labelRange.end);
+    if (equalRange_Rangecc(label, link->urlRange) ||
+        equal_Rangecc(label, cstr_String(&link->url))) {
         label.start = label.end;
     }
-    const char *srcStart = constBegin_String(&d->source);
-    pushBack_Array(&d->footnotes,
-                   &(iGmFootnote){ .linkId     = linkId,
-                                   .labelStart = label.start - srcStart,
-                                   .labelEnd   = label.end - srcStart });
-    const iRanges pending = locateRange_SortedArray(
-        d->pendingInlineLinks, &(iPendingInlineLink){ .number = number },
-        cmpNumber_PendingInlineLink_);
-    if (!isEmpty_Range(&pending)) {
-        for (size_t i = pending.start; i < pending.end; i++) {
-            const iPendingInlineLink *p = constAt_SortedArray(d->pendingInlineLinks, i);
-            ((iGmInlineLink *) at_Array(&d->inlineLinks, p->index))->linkId = linkId;
-        }
-        removeRange_SortedArray(d->pendingInlineLinks, pending);
-        d->inlineLinksGen++;
-    }
+    registerFootnote_GmDocument_(d, number, linkId, label);
 }
 
 void dismissRewrappedFootnotes_GmDocument_(iGmDocument *d) {
@@ -265,7 +276,7 @@ void addFootnoteBlocks_Typesetter_(iTypesetter *d, size_t numRunsAdded) {
 
 iBool toggleFootnote_GmDocument(iGmDocument *d, size_t inlineLink) {
     const iGmInlineLink *ref = inlineLink_GmDocument(d, inlineLink);
-    if (!ref || !ref->linkId) {
+    if (!ref || !ref->footnote) {
         return iFalse;
     }
     if (remove_IntSet(&d->openFootnotes, (int) ref->start)) {
