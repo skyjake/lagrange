@@ -33,9 +33,9 @@ struct Impl_PendingLink {
     int      number;
 };
 
-static void replaceInlineLinks_(iString *line, const iRegExp *pattern, iBool isNamed,
-                                iArray *pendingLinks, int *count) {
-    /* Inline links become `[n]` references to the link lines that follow. */
+static void replaceInlineLinks_(iString *line, const iRegExp *pattern, iArray *pendingLinks,
+                                int *count) {
+    /* Inline and named links become `[n]` references to the link lines that follow. */
     iRegExpMatch m;
     iString      result;
     const char  *pos = constBegin_String(line);
@@ -44,11 +44,14 @@ static void replaceInlineLinks_(iString *line, const iRegExp *pattern, iBool isN
     while (matchString_RegExp(pattern, line, &m)) {
         appendRange_String(&result, (iRangecc){ pos, begin_RegExpMatch(&m) });
         appendRange_String(&result, capturedRange_RegExpMatch(&m, 1));
+        if (!isEmpty_String(&result) && !isSpace_Char(last_String(&result))) {
+            appendCStr_String(&result, " ");
+        }
         appendFormat_String(&result, "[%d]", ++*count);
+        const iRangecc name = capturedRange_RegExpMatch(&m, 3);
         pushBack_Array(pendingLinks, &(iPendingLink){
-            .url    = isNamed ? newFormat_String("[]%s",
-                                                 cstr_Rangecc(capturedRange_RegExpMatch(&m, 2)))
-                              : captured_RegExpMatch(&m, 2),
+            .url    = !isEmpty_Range(&name) ? newFormat_String("[]%s", cstr_Rangecc(name))
+                                            : captured_RegExpMatch(&m, 2),
             .title  = captured_RegExpMatch(&m, 1),
             .number = *count
         });
@@ -91,9 +94,8 @@ void convertMarkdownToGemtext_GmDocument_(iGmDocument *d) {
     /* Get rid of indented preformats. */ {
         iArray        *pendingLinks     = collectNew_Array(sizeof(iPendingLink));
         const iRegExp *imageLinkPattern = iClob(new_RegExp("\n?!\\[(.+)\\]\\(([^)]+)\\)\n?", 0));
-        const iRegExp *linkPattern      = iClob(new_RegExp("\\[(.+?)\\]\\(([^)]+)\\)", 0));
+        const iRegExp *linkPattern      = iClob(new_RegExp("\\[([^]]+)\\](?:\\(([^)]+)\\)|\\[([^]]+)\\])", 0));
         const iRegExp *standaloneLinkPattern = iClob(new_RegExp("^[\\s*_]*\\[(.+?)\\]\\(([^)]+)\\)[\\s*_]*$", 0));
-        const iRegExp *namedLinkPattern = iClob(new_RegExp("\\[(.+?)\\]\\[(.+?)\\]", 0));
         const iRegExp *namePattern      = iClob(new_RegExp("\\s*\\[(.+?)\\]\\s*:\\s*([^\n]+)", 0));
         iString result;
         init_String(&result);
@@ -178,8 +180,7 @@ void convertMarkdownToGemtext_GmDocument_(iGmDocument *d) {
                 replaceRegExp_String(&ln, namePattern, "", NULL, 0);
                 replaceRegExp_String(&ln, standaloneLinkPattern, "\n=> \\2 \\1", NULL, NULL);
                 replaceRegExp_String(&ln, imageLinkPattern, "\n=> \\2 \\1\n", NULL, NULL);
-                replaceInlineLinks_(&ln, namedLinkPattern, iTrue, pendingLinks, &numLinks);
-                replaceInlineLinks_(&ln, linkPattern, iFalse, pendingLinks, &numLinks);
+                replaceInlineLinks_(&ln, linkPattern, pendingLinks, &numLinks);
                 replaceRegExp_String(&ln, iClob(new_RegExp("\\*\\*(.+?)\\*\\*", 0)), "\x1b[1m\\1\x1b[0m", NULL, NULL);
                 replaceRegExp_String(&ln, iClob(new_RegExp("__(.+?)__", 0)), "\x1b[1m\\1\x1b[0m", NULL, NULL);
                 replaceRegExp_String(&ln, iClob(new_RegExp("\\*(.+?)\\*", 0)), "\x1b[3m\\1\x1b[0m", NULL, NULL);
