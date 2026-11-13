@@ -71,20 +71,26 @@ static int superscriptDigit_Char_(iChar c) {
     return c >= 0x2074 && c <= 0x2079 ? (int) (c - 0x2070) : -1;
 }
 
-static const char *parseBracket_(const char *pos, const char *end, uint32_t *number_out) {
-    uint32_t number    = 0;
-    int      numDigits = 0;
-    for (pos++; pos < end && *pos >= '0' && *pos <= '9'; pos++) {
-        if (++numDigits > 9) {
+static const char *parseDigits_(const char *pos, const char *end, uint32_t *number_out) {
+    /* One to nine decimal digits. */
+    const char *start  = pos;
+    uint32_t    number = 0;
+    for (; pos < end && *pos >= '0' && *pos <= '9'; pos++) {
+        if (pos - start == 9) {
             return NULL;
         }
         number = number * 10 + (uint32_t) (*pos - '0');
     }
-    if (numDigits == 0 || pos >= end || *pos != ']') {
+    if (pos == start) {
         return NULL;
     }
     *number_out = number;
-    return pos + 1;
+    return pos;
+}
+
+static const char *parseBracket_(const char *pos, const char *end, uint32_t *number_out) {
+    pos = parseDigits_(pos + 1, end, number_out);
+    return pos && pos < end && *pos == ']' ? pos + 1 : NULL;
 }
 
 static const char *parseSuperscript_(const char *pos, const char *end, uint32_t *number_out) {
@@ -158,15 +164,9 @@ static const char *parseFootnoteMark_(const char *pos, const char *end, iFootnot
     if (markEnd) {
         return markEnd;
     }
-    uint32_t    number = 0;
-    const char *digits = pos;
-    for (; pos < end && *pos >= '0' && *pos <= '9'; pos++) {
-        if (pos - digits == 9) {
-            return NULL;
-        }
-        number = number * 10 + (uint32_t) (*pos - '0');
-    }
-    if (pos == digits || end - pos < 2 || pos[0] != ':' || !isSpace_Char((uint8_t) pos[1])) {
+    uint32_t number;
+    pos = parseDigits_(pos, end, &number);
+    if (!pos || end - pos < 2 || pos[0] != ':' || !isSpace_Char((uint8_t) pos[1])) {
         return NULL;
     }
     *mark_out = (iFootnoteMark){ number_FootnoteNotation, number };

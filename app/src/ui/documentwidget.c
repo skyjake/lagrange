@@ -1303,6 +1303,7 @@ static void toggleFootnote_DocumentWidget_(iDocumentWidget *d, size_t inlineLink
     if (!toggleFootnote_GmDocument(d->view->doc, inlineLink)) {
         return;
     }
+    d->selectMark = iNullRange;
     redoLayout_GmDocument(d->view->doc);
     documentRunsInvalidated_DocumentWidget(d);
     clampScroll_DocumentView(d->view);

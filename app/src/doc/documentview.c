@@ -783,6 +783,7 @@ void documentAppended_DocumentView(iDocumentView *d, const iGmRebase *rebase) {
     iForEach(Array, v, &d->visibleInlineLinks) {
         iVisibleInlineLink *vis = v.value;
         applyRun_GmRebase(rebase, &vis->run);
+        apply_GmRebase(rebase, &vis->text);
         vis->rect.pos.y     += rebase->dy;
         vis->textRect.pos.y += rebase->dy;
         vis->framePos.y     += rebase->dy;

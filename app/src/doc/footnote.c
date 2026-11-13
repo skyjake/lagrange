@@ -70,6 +70,7 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
                        &(iVisibleInlineLink){
                            .rect       = rect,
                            .textRect   = textRect,
+                           .text       = text,
                            .framePos   = framePos,
                            .inlineLink = i,
                            .linkId     = ref->linkId,
@@ -143,11 +144,9 @@ void drawInlineLinks_DocumentView_(const iDocumentView *d, iPaint *p, const iGmR
             continue;
         }
         if (vis->isOpen) {
-            iRangecc text = inlineLinkRange_GmDocument(d->doc, vis->inlineLink);
-            text.start = iMax(text.start, run->text.start);
-            text.end   = iMin(text.end, run->text.end);
             fillRect_Paint(p, moved_Rect(vis->rect, offset), tmParagraph_ColorId);
-            drawRange_Text(run->font, add_I2(vis->framePos, offset), tmBackground_ColorId, text);
+            drawRange_Text(run->font, add_I2(vis->framePos, offset), tmBackground_ColorId,
+                           vis->text);
         }
         else if (vis->inlineLink == d->hoverInlineLink) {
             /* The whole run is drawn again so the glyphs stay in place. */
