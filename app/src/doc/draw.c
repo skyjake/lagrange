@@ -21,6 +21,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include "impl.h"
+#include "footnote.h"
 
 #include "app.h"
 #include "banner.h"
@@ -260,56 +261,6 @@ static void drawMark_DrawContext_(void *context, const iGmRun *run) {
     }
 }
 
-static void drawFootnoteFrame_DrawContext_(iDrawContext *d, const iGmRun *run) {
-    /* The frame extends to the edges of the view or the column. */
-    iRect rect = moved_Rect(run->visBounds, d->viewPos);
-    if (isPaged_DocumentView(d->view)) {
-        const int canvasWidth = metrics_GmDocument(d->view->doc)->canvasWidth;
-        rect.pos.x -= (canvasWidth - width_Rect(run->visBounds)) / 2;
-        rect.size.x = canvasWidth;
-    }
-    else {
-        rect.pos.x  = 0;
-        rect.size.x = d->widgetFullWidth;
-    }
-    fillRect_Paint(&d->paint, rect, tmBackgroundAltText_ColorId);
-    drawHLine_Paint(&d->paint, topLeft_Rect(rect), width_Rect(rect), tmFrameAltText_ColorId);
-    drawHLine_Paint(&d->paint, addY_I2(bottomLeft_Rect(rect), -1), width_Rect(rect),
-                    tmFrameAltText_ColorId);
-}
-
-static void drawInlineLinks_DrawContext_(iDrawContext *d, const iGmRun *run, iInt2 visPos,
-                                         iBool isOverText) {
-    /* Open references have a highlighted background, and hovered ones the link color. */
-    const iDocumentView *view = d->view;
-    iConstForEach(Array, i, &view->visibleInlineLinks) {
-        const iVisibleInlineLink *vis = i.value;
-        if (vis->run != run) {
-            continue;
-        }
-        const iRect rect = { addX_I2(visPos, left_Rect(vis->rect) - left_Rect(run->visBounds)),
-                             vis->rect.size };
-        if (!isOverText) {
-            if (vis->isOpen) {
-                drawRoundRect_Paint(&d->paint, adjusted_Rect(rect, init_I2(-gap_Text / 2, 0),
-                                                             init_I2(gap_Text / 2, 0)),
-                                    all_RoundCorner, 1, tmBackgroundOpenLink_ColorId,
-                                    none_ColorId, none_ColorId);
-            }
-        }
-        else if (vis->inlineLink == view->hoverInlineLink) {
-            iRangecc text = inlineLinkRange_GmDocument(view->doc, vis->inlineLink);
-            text.start = iMax(text.start, run->text.start);
-            text.end   = iMin(text.end, run->text.end);
-            fillRect_Paint(&d->paint, rect,
-                           vis->isOpen ? tmBackgroundOpenLink_ColorId : tmBackground_ColorId);
-            drawRange_Text(run->font, topLeft_Rect(rect),
-                           linkColor_GmDocument(view->doc, vis->linkId, textHover_GmLinkPart),
-                           text);
-        }
-    }
-}
-
 static void drawRun_DrawContext_(void *context, const iGmRun *run) {
     iDrawContext *d      = context;
     const iInt2   origin = d->viewPos;
@@ -345,8 +296,8 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
         /* Media UIs are drawn afterwards as a dynamic overlay. */
         return;
     }
-    if (footnoteId_GmRun(run) && run->flags & decoration_GmRunFlag) {
-        drawFootnoteFrame_DrawContext_(d, run);
+    if (isFootnoteFrame_GmRun(run)) {
+        drawFootnoteFrame_DocumentView_(d->view, &d->paint, run, d->viewPos, d->widgetFullWidth);
         return;
     }
     enum iColorId      fg        = run->color;
@@ -450,14 +401,13 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
                times, e.g., at the buffer boundary, and there are slightly overlapping characters
                in monospace blocks. Clearing the background here ensures a cleaner visual
                appearance since only one glyph is visible at any given point. */
-            fillRect_Paint(&d->paint, visRect,
-                           footnoteId_GmRun(run) ? tmBackgroundAltText_ColorId
-                                                 : tmBackground_ColorId);
+            const int bg = footnoteId_GmRun(run) ? tmBackgroundAltText_ColorId
+                                                 : tmBackground_ColorId;
+            fillRect_Paint(&d->paint, visRect, bg);
             if (run->linkId && run->flags & decoration_GmRunFlag &&
                 run->flags & startOfLine_GmRunFlag && ~run->flags & caption_GmRunFlag) {
                 /* Erase any previously drawn link number. */
-                fillRect_Paint(
-                    &d->paint, linkNumberArea_DrawContext_(d, visRect, NULL), tmBackground_ColorId);
+                fillRect_Paint(&d->paint, linkNumberArea_DrawContext_(d, visRect, NULL), bg);
             }
         }
     }
@@ -537,7 +487,6 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
                 drawHLine_Paint(&d->paint, visPos, width_Rect(run->visBounds), tmQuoteIcon_ColorId);
             }
         }
-        drawInlineLinks_DrawContext_(d, run, visPos, iFalse);
         /* Base attributes. */ {
             int f, c;
             runBaseAttributes_GmDocument(doc, run, &f, &c);
@@ -589,7 +538,7 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
             drawRange_Text(
                 run->font, addX_I2(visPos, drawBoundWidth_GmRun(run)), fg, range_CStr("-"));
         }
-        drawInlineLinks_DrawContext_(d, run, visPos, iTrue);
+        drawInlineLinks_DocumentView_(d->view, &d->paint, run, visPos);
         setBaseAttributes_Text(-1, -1);
     }
     /* Presentation of links. */
@@ -1036,6 +985,9 @@ static iBool render_DocumentView_(const iDocumentView *d, iDrawContext *ctx, iBo
                 /* Clear full-width backgrounds first in case there are any dynamic elements. */ {
                     iConstForEach(PtrSet, r, d->invalidRuns) {
                         const iGmRun *run = *r.value;
+                        if (footnoteId_GmRun(run)) {
+                            continue; /* drawn over the footnote frame */
+                        }
                         if (isOverlapping_Rangei(bufRange, ySpan_Rect(run->visBounds))) {
                             beginTarget_Paint(p, buf->texture);
                             fillRect_Paint(p,

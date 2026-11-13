@@ -180,6 +180,9 @@ iLocalDef iBool isHyphenated_GmRun(const iGmRun *d) {
 iLocalDef uint16_t footnoteId_GmRun(const iGmRun *d) {
     return d->mediaType == footnote_GmRunMediaType ? d->mediaId : 0;
 }
+iLocalDef iBool isFootnoteFrame_GmRun(const iGmRun *d) {
+    return footnoteId_GmRun(d) && isEmpty_Range(&d->text);
+}
 
 iBool       isJustified_GmRun       (const iGmRun *);
 int         drawBoundWidth_GmRun    (const iGmRun *);
@@ -192,7 +195,6 @@ iDeclareType(GmInlineLink)
 struct Impl_GmInlineLink {
     size_t    start; /* source offsets */
     size_t    end;
-    uint32_t  number;
     iGmLinkId linkId; /* zero if unresolved */
 };
 

@@ -23,6 +23,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #pragma once
 
 #include "impl.h"
+#include "render/font.h"
 #include <lagrange/hyphenator.h>
 
 iDeclareType(TypesetterSeam)
@@ -118,6 +119,11 @@ void    shift_Typesetter_                   (iTypesetter *, int dy);
 const iGmRun *layoutUntilKept_Typesetter_   (iTypesetter *);
 void    finish_Typesetter_                  (iTypesetter *); /* whole-document steps */
 void    rebase_Typesetter_                  (iTypesetter *, const iGmRebase *);
+int     typesetText_Typesetter_             (const iTypesetter *, iArray *dest, const iGmRun *style,
+                                             iRangecc text, int y, int indent, int maxWidth,
+                                             enum iWrapTextMode mode); /* returns the bottom */
+iGmRun  linkIcon_Typesetter_                (const iTypesetter *, const iGmRun *textRun, iInt2 pos,
+                                             float indent);
 
 iBool   isExpandingToLongLines_GmDocument_  (const iGmDocument *);
 

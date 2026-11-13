@@ -23,7 +23,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "layout.h"
 #include "parser.h"
 #include "typesetter.h"
-#include "app.h"
+#include "footnote.h"
 #include "render/text.h"
 
 /* Layout is done progressively in time slices. An anchored layout begins at a visible line,
@@ -191,16 +191,6 @@ static void applyMetrics_GmDocument_(iGmDocument *d, const iGmDocumentMetrics *m
     }
     d->metrics = *metrics;
     d->size.x  = metrics->width;
-}
-
-static void dismissRewrappedFootnotes_GmDocument_(iGmDocument *d) {
-    /* Open footnotes are placed on wrapped lines, which change with the width and fonts. */
-    const int width = d->requestedMetrics.width;
-    if (width > 0 && (width != d->footnoteWidth || fontKey_App() != d->footnoteFontKey)) {
-        clear_IntSet(&d->openFootnotes);
-        d->footnoteWidth   = width;
-        d->footnoteFontKey = fontKey_App();
-    }
 }
 
 #if !defined (NDEBUG)

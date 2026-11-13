@@ -52,11 +52,8 @@ iDeclareType(GmFootnote)
 
 /* A link whose label begins with `[n]`. Ranges are source offsets. */
 struct Impl_GmFootnote {
-    uint32_t  number;
     iGmLinkId linkId;
-    size_t    prefixStart; /* the `[n]` */
-    size_t    prefixEnd;
-    size_t    labelStart;  /* rest of the label; empty if it only repeats the URL */
+    size_t    labelStart; /* after the `[n]`; empty if it only repeats the URL */
     size_t    labelEnd;
 };
 

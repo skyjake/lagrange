@@ -22,6 +22,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include "impl.h"
 #include "pagedview.h"
+#include "footnote.h"
 
 #include "app.h"
 #include "banner.h"
@@ -445,56 +446,6 @@ iRangei visibleRange_DocumentView(const iDocumentView *d) {
     return (iRangei){ top, top + height_Rect(bounds_Widget(constAs_Widget(d->owner))) };
 }
 
-static void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
-    if (run->flags & decoration_GmRunFlag || run->mediaType || isEmpty_Range(&run->text)) {
-        return;
-    }
-    const iRanges refs = inlineLinksIn_GmDocument(d->doc, run->text);
-    for (size_t i = refs.start; i < refs.end; i++) {
-        const iGmInlineLink *ref = inlineLink_GmDocument(d->doc, i);
-        if (!ref->linkId) {
-            continue;
-        }
-        const iRangecc range = inlineLinkRange_GmDocument(d->doc, i);
-        int x0 = advanceToLoc_GmRun(run, iMax(range.start, run->text.start));
-        int x1 = advanceToLoc_GmRun(run, iMin(range.end, run->text.end));
-        if (x1 < x0) {
-            iSwap(int, x0, x1);
-        }
-        pushBack_Array(&d->visibleInlineLinks,
-                       &(iVisibleInlineLink){
-                           .rect = { init_I2(left_Rect(run->visBounds) + x0, top_Rect(run->visBounds)),
-                                     init_I2(x1 - x0, height_Rect(run->visBounds)) },
-                           .inlineLink = i,
-                           .linkId     = ref->linkId,
-                           .isOpen     = isFootnoteOpen_GmDocument(d->doc, i),
-                           .run        = run });
-    }
-}
-
-static void addVisibleInlineLinksOnly_DocumentView_(void *context, const iGmRun *run) {
-    addVisibleInlineLinks_DocumentView_(context, run);
-}
-
-static void updateVisibleInlineLinks_DocumentView_(iDocumentView *d) {
-    /* References in view may have been resolved after the last scan. */
-    if (d->visibleInlineLinksGen != inlineLinksGen_GmDocument(d->doc)) {
-        clear_Array(&d->visibleInlineLinks);
-        d->visibleInlineLinksGen = inlineLinksGen_GmDocument(d->doc);
-        render_GmDocument(d->doc, visibleRange_DocumentView(d),
-                          addVisibleInlineLinksOnly_DocumentView_, d);
-    }
-}
-
-static void invalidateInlineLink_DocumentView_(iDocumentView *d, size_t inlineLink) {
-    iConstForEach(Array, i, &d->visibleInlineLinks) {
-        const iVisibleInlineLink *vis = i.value;
-        if (vis->inlineLink == inlineLink) {
-            insert_PtrSet(d->invalidRuns, vis->run);
-        }
-    }
-}
-
 static void addVisible_DocumentView_(void *context, const iGmRun *run) {
     iDocumentView *d = context;
     addVisibleInlineLinks_DocumentView_(d, run);
@@ -650,13 +601,7 @@ void updateHover_DocumentView(iDocumentView *d, iInt2 mouse) {
             }
         }
         if (!d->hoverLink) {
-            iConstForEach(Array, j, &d->visibleInlineLinks) {
-                const iVisibleInlineLink *vis = j.value;
-                if (contains_Rect(expanded_Rect(vis->rect, init_I2(gap_Text / 2, 0)), hoverPos)) {
-                    d->hoverInlineLink = vis->inlineLink;
-                    break;
-                }
-            }
+            d->hoverInlineLink = findHoverInlineLink_DocumentView_(d, hoverPos);
         }
     }
     if (d->hoverLink != oldHoverLink || d->hoverInlineLink != oldHoverInlineLink) {
@@ -838,7 +783,9 @@ void documentAppended_DocumentView(iDocumentView *d, const iGmRebase *rebase) {
     iForEach(Array, v, &d->visibleInlineLinks) {
         iVisibleInlineLink *vis = v.value;
         applyRun_GmRebase(rebase, &vis->run);
-        vis->rect.pos.y += rebase->dy;
+        vis->rect.pos.y     += rebase->dy;
+        vis->textRect.pos.y += rebase->dy;
+        vis->framePos.y     += rebase->dy;
     }
     iForEach(PtrSet, r, d->invalidRuns) {
         applyRun_GmRebase(rebase, (const iGmRun **) r.value); /* order is unchanged */

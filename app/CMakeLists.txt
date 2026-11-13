@@ -228,6 +228,8 @@ set (SOURCES
     src/gmdocument.h
     src/gmdoc/documentstyle.c
     src/gmdoc/documentstyle.h
+    src/gmdoc/footnote.c
+    src/gmdoc/footnote.h
     src/gmdoc/impl.h
     src/gmdoc/layout.c
     src/gmdoc/layout.h
@@ -284,6 +286,8 @@ set (SOURCES
     src/doc/draw.c
     src/doc/fetch.c
     src/doc/fetch.h
+    src/doc/footnote.c
+    src/doc/footnote.h
     src/doc/impl.h
     src/doc/inlinemedia.c
     src/doc/inlinemedia.h
