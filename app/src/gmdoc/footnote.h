@@ -22,9 +22,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #pragma once
 
-/* Footnote links: references in the text (`[n]`, superscript digits, or `^` to `^^^`) are
-   resolved to the first following link label or text line that begins with the same number or
-   caret mark. An open footnote is shown in a block below the wrapped line of its reference. */
+/* Footnote markers in the text (`[n]`, superscript digits, or `^` to `^^^`) are
+   resolved to the first following link label or text line that begins with the
+   matching marker. An opened footnote is shown in a block immediately below
+   the wrapped line of its reference. */
 
 #include "impl.h"
 

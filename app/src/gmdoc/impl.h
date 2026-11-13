@@ -35,6 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <the_Foundation/stringset.h>
 
 iDeclareType(GmLink)
+iDeclareTypeConstruction(GmLink)
 
 struct Impl_GmLink {
     iString  url;        /* resolved */
@@ -45,8 +46,6 @@ struct Impl_GmLink {
     iTime    when;
     int      flags;
 };
-
-iDeclareTypeConstruction(GmLink)
 
 iDeclareType(GmFootnote)
 
@@ -73,16 +72,17 @@ iDeclareTypeConstruction(GmParser)
 struct Impl_GmParser {
     iBool    isValid;
     iBool    isPreformat;
-    uint16_t preId; /* current block while `isPreformat` */
-    iRangecc line;  /* last parsed line */
-    iArray  *oldPreMeta; /* fold states from before reparsing */
+    uint16_t preId;             /* current block while `isPreformat` */
+    iRangecc line;              /* last parsed line */
+    iArray  *oldPreMeta;        /* fold states from before reparsing */
     iBool    isNormalized;      /* same for the whole document */
     iBool    isLocalOrInternal; /* may refer to the user's data directory */
     iBool    hasFootnotes;      /* footnote references are looked for */
-    /* Long-range layout state, for seeding the typesetter anywhere. */
-    iBool    isPrevPre;     /* previous line was preformatted (for indents) */
-    size_t   indentPos;     /* offset of the line that enables indents */
-    size_t   firstTextPos;  /* offset of the line that ends the first paragraph (lede) */
+
+    /* Long-range layout state (for seeding the typesetter anywhere): */
+    iBool  isPrevPre;    /* previous line was preformatted (for indents) */
+    size_t indentPos;    /* offset of the line that enables indents */
+    size_t firstTextPos; /* offset of the line that ends the first paragraph (lede) */
 };
 
 iDeclareType(GmImport)
@@ -106,67 +106,84 @@ struct Impl_GmLayoutAnchor {
 
 struct Impl_GmDocument {
     iObject object;
+
+    /* Origin: */
+    iString     url;        /* for resolving relative links */
+    iString     localHost;
+    iString     themeUrl;   /* remote source of a book on the shelf, if any */
+    iString     archiveUrl; /* local Gempub containing the page, if any */
+    iArchive *  archive;    /* open while images are being loaded from it */
+    iScopeKey   scopeKey;
+    iDocPrefs   docPrefs;   /* resolved for the URL and MIME type */
+
+    /* Source: */
     enum iSourceFormat origFormat;
     enum iSourceFormat viewFormat; /* what the user prefers to see */
     enum iSourceFormat format;
-    iString   origSource; /* original (unnormalized) source */
-    iString   source;     /* normalized (possibly converted) source */
-    iString   url;        /* for resolving relative links */
-    iString   themeUrl;   /* remote source of a book on the shelf, if any */
-    iString   archiveUrl; /* local Gempub containing the page, if any */
-    iArchive *archive;    /* open while images are being loaded from it */
-    iString   mimeType;
-    iString   lang;       /* from the `lang` parameter of the MIME type */
-    iString   localHost;
-    iScopeKey scopeKey;
-    iDocPrefs docPrefs;   /* resolved for the URL and MIME type */
-    iInt2     size;
-    int       contentWidth; /* some runs may extend past the requested width */
-    iGmDocumentMetrics metrics;   /* in effect for the current layout */
-    iGmDocumentMetrics requestedMetrics;
-    size_t    numFilledColumns; /* columns with content in a paginated layout */
-    int       wrapWidth;    /* if non-zero, overrides the line wrap width */
-    int       maxLineWidth; /* widest line of plain text; -1 if not measured */
-    int       maxRunHeight; /* at least the height of the tallest run */
-    uint32_t  maxLineFontKey;
-    iGmImport import;
-    iGmParser parser;
-    iTypesetter *typesetter; /* kept until the layout is finished */
-    int       layoutSyncHeight; /* the rest of the layout is done in time slices */
-    iGmLayoutAnchor layoutAnchor; /* for the next layout */
-    uint32_t  layoutGen;        /* incremented when the layout is redone */
-    size_t    layoutInserted;   /* total number of runs inserted at the front */
-    int       layoutShift;      /* total vertical offset applied to existing runs */
-    iArray    layout;     /* contents of source, laid out in document space */
-    iStringArray auxText; /* generated text that appears on page but is not part of the source */
-    iPtrArray links;
-    iString   title; /* the first top-level title */
-    iString   fixedTitle; /* used instead of headings, if set */
-    iArray    headings;
-    iArray    pageBands; /* GmPageBands of each page in a paginated layout */
-    iString   bookTitle; /* shown in the page header */
-    iString   chapterTitle; /* level 1 heading in effect where the document begins */
-    iString   partTitle; /* level 1 heading, if the chapter title is a lower level one */
-    int       chapter;   /* position in a book, shown in the page footer; zero if none */
-    int       numChapters;
-    iGmLinkId coverImage; /* link shown only as its image */
-    iArray    preMeta; /* metadata about preformatted blocks */
-    iArray    footnotes;   /* GmFootnotes in source order */
-    iArray    inlineLinks; /* GmInlineLinks in source order */
+    iString     origSource; /* original (unnormalized) source */
+    iString     source;     /* normalized (possibly converted) source */
+    iString     mimeType;
+    iString     lang;       /* from the `lang` parameter of the MIME type */
+    int         ansiEscapes;
+    int         warnings;
+    iGmImport   import;
+    iGmParser   parser;
+
+    /* Content: */
+    iPtrArray   links;
+    iStringSet *openURLs;   /* currently open URLs for highlighting links */
+    iMedia *    media;
+    iString     title;      /* the first top-level title */
+    iString     fixedTitle; /* used instead of headings, if set */
+    iArray      headings;
+    iArray      preMeta;    /* metadata about preformatted blocks */
+
+    /* Footnotes: */
+    iArray      footnotes;   /* GmFootnotes in source order */
+    iArray      inlineLinks; /* GmInlineLinks in source order */
     iSortedArray *pendingInlineLinks; /* unresolved references by number */
-    uint32_t  inlineLinksGen;
-    iIntSet   openFootnotes; /* source offsets of the references whose block is open */
-    int       footnoteWidth;   /* layout width and fonts of the open footnotes */
-    uint32_t  footnoteFontKey;
-    iDocumentStyle style; /* set up for the current layout */
-    int       ansiEscapes;
+    uint32_t    inlineLinksGen;
+    iIntSet     openFootnotes; /* source offsets of the references whose block is open */
+    int         footnoteWidth; /* layout width and fonts of the open footnotes */
+    uint32_t    footnoteFontKey;
+
+    /* Book: */
+    iString     bookTitle;    /* shown in the page header */
+    iString     chapterTitle; /* level 1 heading in effect where the document begins */
+    iString     partTitle;    /* level 1 heading, if the chapter title is a lower level one */
+    int         chapter;      /* position in a book, shown in the page footer; zero if none */
+    int         numChapters;
+    iGmLinkId   coverImage;   /* link shown only as its image */
+
+    /* Layout: */
+    iInt2       size;
+    int         contentWidth;       /* some runs may extend past the requested width */
+    iGmDocumentMetrics metrics;     /* in effect for the current layout */
+    iGmDocumentMetrics requestedMetrics;
+    iDocumentStyle style;           /* set up for the current layout */
+    uint32_t    layoutFontKey;      /* fonts used for the current layout */
+    int         wrapWidth;          /* if non-zero, overrides the line wrap width */
+    int         maxLineWidth;       /* widest line of plain text; -1 if not measured */
+    uint32_t    maxLineFontKey;
+    int         maxRunHeight;       /* at least the height of the tallest run */
+    iTypesetter *typesetter;        /* kept until the layout is finished */
+    int         layoutSyncHeight;   /* the rest of the layout is done in time slices */
+    iGmLayoutAnchor layoutAnchor;   /* for the next layout */
+    uint32_t    layoutGen;          /* incremented when the layout is redone */
+    size_t      layoutInserted;     /* total number of runs inserted at the front */
+    int         layoutShift;        /* total vertical offset applied to existing runs */
+    iArray      layout;             /* contents of source, laid out in document space */
+    iStringArray auxText;           /* generated text (appears on page, not part of the source) */
+
+    /* Pagination: */
+    size_t      numFilledColumns; /* columns with content in a paginated layout */
+    iArray      pageBands; /* GmPageBands of each page in a paginated layout */
+
+    /* Theme: */
     uint32_t  themeSeed;
-    uint32_t  layoutFontKey; /* fonts used for the current layout */
     iChar     siteIcon;
-    iMedia *  media;
-    iStringSet *openURLs; /* currently open URLs for highlighting links */
-    int       warnings;
     iColor    palette[tmMax_ColorId]; /* copy of the color palette */
+
     struct {
         iBool enableCommandLinks : 1; /* `about:command?` only allowed on selected pages */
         iBool isSpartan : 1;

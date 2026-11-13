@@ -94,8 +94,8 @@ static const char *parseBracket_(const char *pos, const char *end, uint32_t *num
 }
 
 static const char *parseSuperscript_(const char *pos, const char *end, uint32_t *number_out) {
-    iChar ch;
-    int   len     = decodeBytes_MultibyteChar(pos, end, &ch);
+    iChar       ch;
+    int         len     = decodeBytes_MultibyteChar(pos, end, &ch);
     const iBool isParen = (len > 0 && ch == 0x207d);
     if (isParen) {
         pos += len;
@@ -309,9 +309,9 @@ void resetFootnotes_GmDocument_(iGmDocument *d) {
 }
 
 void addInlineLinks_GmDocument_(iGmDocument *d, iRangecc line, enum iGmLineType type) {
-    const char   *srcStart = constBegin_String(&d->source);
     iFootnoteMark mark;
-    const char   *pos = line.start;
+    const char   *srcStart = constBegin_String(&d->source);
+    const char   *pos      = line.start;
     const char   *prefixEnd;
     if (type == text_GmLineType && (prefixEnd = parseFootnoteMark_(line.start, line.end, &mark))) {
         /* A text line that begins with a mark is a footnote, not a reference. */
@@ -382,10 +382,9 @@ void addFootnoteBlocks_Typesetter_(iTypesetter *d, size_t numRunsAdded) {
             !resolveInlineLink_GmDocument_(doc, open)) {
             continue;
         }
-        const int    top     = (i + 1 < size_Array(d->layout) ? top_Rect(run[1].visBounds)
-                                                              : d->pos.y);
-        const size_t oldSize = size_Array(d->layout);
-        const int    height  = addFootnoteBlock_Typesetter_(d, i + 1, top, open, pos + 1);
+        const int    top = (i + 1 < size_Array(d->layout) ? top_Rect(run[1].visBounds) : d->pos.y);
+        const size_t oldSize  = size_Array(d->layout);
+        const int    height   = addFootnoteBlock_Typesetter_(d, i + 1, top, open, pos + 1);
         const size_t numAdded = size_Array(d->layout) - oldSize;
         for (size_t k = i + 1 + numAdded; k < size_Array(d->layout); k++) {
             iGmRun *later = at_Array(d->layout, k);
