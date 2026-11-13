@@ -82,9 +82,9 @@ struct Impl_DocumentViewHost {
 iDeclareType(VisibleInlineLink)
 
 struct Impl_VisibleInlineLink {
-    iRect         rect;       /* frame around the visible `[n]` in document coordinates */
-    iRect         textRect;   /* advance of the `[n]` */
-    iInt2         framePos;   /* where the `[n]` is drawn inside the frame */
+    iRect         rect;       /* frame around the visible mark in document coordinates */
+    iRect         textRect;   /* advance of the mark */
+    iInt2         framePos;   /* where the mark is drawn inside the frame */
     size_t        inlineLink; /* index in the document */
     iGmLinkId     linkId;
     iBool         isOpen;

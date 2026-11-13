@@ -50,11 +50,11 @@ iDeclareTypeConstruction(GmLink)
 
 iDeclareType(GmFootnote)
 
-/* A link whose label begins with `[n]`, or a text line that begins with `[n]`. Ranges are source
-   offsets. */
+/* A link whose label begins with a footnote mark, or a text line that begins with one. Ranges are
+   source offsets. */
 struct Impl_GmFootnote {
     iGmLinkId linkId;     /* zero for a text line */
-    size_t    labelStart; /* after the `[n]`; empty if it only repeats the URL */
+    size_t    labelStart; /* after the mark; empty if it only repeats the URL */
     size_t    labelEnd;
 };
 
@@ -78,7 +78,7 @@ struct Impl_GmParser {
     iArray  *oldPreMeta; /* fold states from before reparsing */
     iBool    isNormalized;      /* same for the whole document */
     iBool    isLocalOrInternal; /* may refer to the user's data directory */
-    iBool    hasFootnotes;      /* `[n]` references are looked for */
+    iBool    hasFootnotes;      /* footnote references are looked for */
     /* Long-range layout state, for seeding the typesetter anywhere. */
     iBool    isPrevPre;     /* previous line was preformatted (for indents) */
     size_t   indentPos;     /* offset of the line that enables indents */

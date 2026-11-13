@@ -52,7 +52,7 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
         iInt2 framePos = textRect.pos;
         if (!isTerminal_Platform()) {
             /* The frame covers the visible glyphs, which have extra spacing in justified text.
-               The framed `[n]` is drawn separately, centered in the frame. */
+               The framed mark is drawn separately, centered in the frame. */
             const iRect vis      = visualBounds_Text(run->font, text);
             const int   numChars = length_Rangecc(text);
             const int   natural  = measureRange_Text(run->font, text).advance.x;
@@ -60,8 +60,10 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
             if (numChars > 1) {
                 ink.size.x += (numChars - 1) * (x1 - x0 - natural) / numChars;
             }
-            rect = expanded_Rect(moved_Rect(ink, textRect.pos),
-                                 init_I2(gap_Text / 2, gap_Text / 4));
+            /* Full line height, since some marks are small (superscripts, carets). */
+            rect = expanded_Rect(moved_Rect(ink, textRect.pos), init_I2(gap_Text / 2, 0));
+            rect.pos.y  = top_Rect(textRect);
+            rect.size.y = height_Rect(textRect);
             framePos.x = mid_Rect(rect).x - left_Rect(vis) - width_Rect(vis) / 2;
         }
         pushBack_Array(&d->visibleInlineLinks,
@@ -121,9 +123,14 @@ void drawFootnoteFrame_DocumentView_(const iDocumentView *d, iPaint *p, const iG
         rect.size.x = fullWidth;
     }
     fillRect_Paint(p, rect, tmBackgroundAltText_ColorId);
-    drawHLine_Paint(p, topLeft_Rect(rect), width_Rect(rect), tmFrameAltText_ColorId);
-    drawHLine_Paint(p, addY_I2(bottomLeft_Rect(rect), -1), width_Rect(rect),
-                    tmFrameAltText_ColorId);
+    /* A block split into columns has the lines only at its ends. */
+    if (run->flags & startOfLine_GmRunFlag) {
+        drawHLine_Paint(p, topLeft_Rect(rect), width_Rect(rect), tmFrameAltText_ColorId);
+    }
+    if (run->flags & endOfLine_GmRunFlag) {
+        drawHLine_Paint(p, addY_I2(bottomLeft_Rect(rect), -1), width_Rect(rect),
+                        tmFrameAltText_ColorId);
+    }
 }
 
 void drawInlineLinks_DocumentView_(const iDocumentView *d, iPaint *p, const iGmRun *run,

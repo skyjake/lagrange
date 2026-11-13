@@ -22,7 +22,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #pragma once
 
-/* Inline footnote links in a DocumentView: hover targets for the `[n]` references, and drawing
+/* Inline footnote links in a DocumentView: hover targets for the footnote references, and drawing
    of the references and the footnote blocks. */
 
 #include "documentview.h"

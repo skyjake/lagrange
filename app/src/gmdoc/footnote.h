@@ -22,9 +22,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #pragma once
 
-/* Footnote links: `[n]` references in the text are resolved to the first following link whose
-   label begins with the same `[n]`. An open footnote is shown in a block below the wrapped line
-   of its reference. */
+/* Footnote links: references in the text (`[n]`, superscript digits, or `^` to `^^^`) are
+   resolved to the first following link label or text line that begins with the same number or
+   caret mark. An open footnote is shown in a block below the wrapped line of its reference. */
 
 #include "impl.h"
 

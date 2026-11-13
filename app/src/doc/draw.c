@@ -145,6 +145,10 @@ struct Impl_DrawContext {
     iRect       lastMarkRect;
     int         drawDir; /* -1 for progressive reverse direction */
     iGmRunRange runsDrawn;
+    iRangei     bufRange; /* document range of the buffer being drawn; empty if not limited */
+    iBool       isDrawingFootnote;
+    const iGmRun *drawnFootnote; /* frame of the last drawn block, at `drawnFootnotePos` */
+    iInt2       drawnFootnotePos;
 };
 
 static iRect drawnBounds_(const iGmRun *run) {
@@ -261,15 +265,50 @@ static void drawMark_DrawContext_(void *context, const iGmRun *run) {
     }
 }
 
+static void drawRun_DrawContext_(void *context, const iGmRun *run);
+
+static void drawFootnoteBlock_DrawContext_(iDrawContext *d, const iGmRun *run) {
+    /* Runs are drawn in an arbitrary order and range, but the frame must be drawn first and the
+       block on top of it. A paginated block has a frame in each column. */
+    const uint16_t    id    = footnoteId_GmRun(run);
+    const iGmRunRange range = runRange_GmDocument(d->view->doc);
+    const iGmRun     *frame = run;
+    while (!isFootnoteFrame_GmRun(frame) && frame > range.start &&
+           footnoteId_GmRun(frame - 1) == id) {
+        frame--;
+    }
+    if (frame == d->drawnFootnote && isEqual_I2(d->viewPos, d->drawnFootnotePos)) {
+        return;
+    }
+    d->drawnFootnote     = frame;
+    d->drawnFootnotePos  = d->viewPos;
+    d->isDrawingFootnote = iTrue;
+    const iBool isLimited = !isEmpty_Range(&d->bufRange);
+    for (const iGmRun *r = frame;
+         r < range.end && footnoteId_GmRun(r) == id && (r == frame || !isFootnoteFrame_GmRun(r));
+         r++) {
+        if (r == frame || !isLimited ||
+            isOverlapping_Rangei(d->bufRange, ySpan_Rect(r->visBounds))) {
+            drawRun_DrawContext_(d, r);
+        }
+    }
+    d->isDrawingFootnote = iFalse;
+}
+
 static void drawRun_DrawContext_(void *context, const iGmRun *run) {
     iDrawContext *d      = context;
     const iInt2   origin = d->viewPos;
-    /* Keep track of the drawn visible runs. */ {
+    if (!d->isDrawingFootnote) {
+        /* Keep track of the drawn visible runs. */
         if (!d->runsDrawn.start || run < d->runsDrawn.start) {
             d->runsDrawn.start = run;
         }
         if (!d->runsDrawn.end || run > d->runsDrawn.end) {
             d->runsDrawn.end = run;
+        }
+        if (footnoteId_GmRun(run)) {
+            drawFootnoteBlock_DrawContext_(d, run);
+            return;
         }
     }
     if (run->mediaType == image_MediaType) {
@@ -850,6 +889,7 @@ static iBool render_DocumentView_(const iDocumentView *d, iDrawContext *ctx, iBo
             const iRangei   bufVisRange = intersect_Rangei(bufRange, vis);
             ctx->widgetBounds = moved_Rect(ctxWidgetBounds, init_I2(0, -buf->origin));
             ctx->viewPos      = init_I2(docLeft, -buf->origin);
+            ctx->bufRange     = drawRange_DocumentView_(d, bufRange);
             //            printf("  buffer %zu: buf vis range %d...%d\n", i, bufVisRange.start, bufVisRange.end);
             if (!prerenderExtra && !isEmpty_Range(&bufVisRange)) {
                 if (isEmpty_Rangei(buf->validRange)) {
@@ -1020,6 +1060,7 @@ static iBool render_DocumentView_(const iDocumentView *d, iDrawContext *ctx, iBo
         if (!prerenderExtra) {
             clear_PtrSet(d->invalidRuns);
         }
+        ctx->bufRange = (iRangei){ 0, 0 };
     }
     return didDraw;
 }

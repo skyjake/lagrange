@@ -36,18 +36,30 @@ static int cutoutShift_GmDocument_(const iGmDocument *d) {
     return isHeaderBelowCutout_GmDocument(d) ? lineHeight_Text(paragraph_FontId) * 4 / 5 : 0;
 }
 
+static int columnHeight_GmDocument_(const iGmDocument *d) {
+    /* Content height of a column after the first page. */
+    const iRangei content = columnContentRange_GmDocument(d, columnsPerPage_GmDocument(d));
+    return size_Range(&content);
+}
+
+static iBool isSplitFootnoteFrame_GmDocument_(const iGmDocument *d, const iGmRun *run) {
+    return isFootnoteFrame_GmRun(run) && height_Rect(run->visBounds) > columnHeight_GmDocument_(d);
+}
+
 static iBool isAttachedDecoration_GmRun_(const iGmRun *d) {
     return d->flags & decoration_GmRunFlag && ~d->flags & caption_GmRunFlag;
 }
 
-static size_t groupEnd_GmDocument_(const iArray *runs, size_t start) {
+static size_t groupEnd_GmDocument_(const iGmDocument *d, const iArray *runs, size_t start) {
     /* A group of runs is kept on the same page. Decorations belong to the run that follows
        them, and captions to the run that precedes them. */
     const size_t n = size_Array(runs);
     size_t       i = start;
-    const uint16_t footnoteId = i < n ? footnoteId_GmRun(constAt_Array(runs, i)) : 0;
-    if (footnoteId) {
-        /* A footnote block is a single group. */
+    const iGmRun *first = i < n ? constAt_Array(runs, i) : NULL;
+    if (first && isFootnoteFrame_GmRun(first) && !isSplitFootnoteFrame_GmDocument_(d, first)) {
+        /* A footnote block is a single group if it fits in a column. Otherwise the frame
+           belongs to the first line. */
+        const uint16_t footnoteId = footnoteId_GmRun(first);
         while (i < n && footnoteId_GmRun(constAt_Array(runs, i)) == footnoteId) {
             i++;
         }
@@ -69,10 +81,15 @@ static size_t groupEnd_GmDocument_(const iArray *runs, size_t start) {
     return i;
 }
 
-static iRangei groupSpan_GmDocument_(const iArray *runs, size_t start, size_t end) {
+static iRangei groupSpan_GmDocument_(const iGmDocument *d, const iArray *runs, size_t start,
+                                     size_t end) {
     iRangei span = { INT_MAX, INT_MIN };
     for (size_t i = start; i < end; i++) {
-        const iRangei y = ySpan_Rect(((const iGmRun *) constAt_Array(runs, i))->visBounds);
+        const iGmRun *run = constAt_Array(runs, i);
+        iRangei       y   = ySpan_Rect(run->visBounds);
+        if (isSplitFootnoteFrame_GmDocument_(d, run)) {
+            y.end = y.start; /* the rest of the block is in later groups */
+        }
         span.start = iMin(span.start, y.start);
         span.end   = iMax(span.end, y.end);
     }
@@ -270,8 +287,8 @@ static const iGmRun *firstContentRun_GmDocument_(const iArray *runs, size_t star
     return NULL;
 }
 
-static size_t firstMovedGroup_GmDocument_(const iArray *src, const iArray *groups,
-                                          size_t breakPos) {
+static size_t firstMovedGroup_GmDocument_(const iGmDocument *d, const iArray *src,
+                                          const iArray *groups, size_t breakPos) {
     iBool        isCaptionMoved = iFalse;
     const size_t n              = size_Array(groups);
     /* Index of the first group in the column that continues in the next column along with
@@ -280,13 +297,13 @@ static size_t firstMovedGroup_GmDocument_(const iArray *src, const iArray *group
        link above it. */
     size_t       moved = n;
     if (n >= 2 &&
-        isContinuationGroup_GmDocument_(src, breakPos, groupEnd_GmDocument_(src, breakPos)) &&
+        isContinuationGroup_GmDocument_(src, breakPos, groupEnd_GmDocument_(d, src, breakPos)) &&
         !isContinuationGroup_GmDocument_(
             src, ((const iColumnGroup *) constAt_Array(groups, n - 1))->src, breakPos)) {
         moved = n - 1;
     }
     const iGmRun *image =
-        firstContentRun_GmDocument_(src, breakPos, groupEnd_GmDocument_(src, breakPos));
+        firstContentRun_GmDocument_(src, breakPos, groupEnd_GmDocument_(d, src, breakPos));
     if (image && image->linkId && image->mediaType == image_MediaType) {
         while (moved > 0) {
             const iGmRun *caption = firstContentRun_GmDocument_(
@@ -344,16 +361,18 @@ static void shrinkImage_GmDocument_(iArray *runs, size_t start, size_t end, int 
     }
 }
 
-static size_t keptWithHeadingEnd_GmDocument_(const iArray *src, size_t start) {
+static size_t keptWithHeadingEnd_GmDocument_(const iGmDocument *d, const iArray *src,
+                                             size_t start) {
     /* End of the headings beginning at `start`, and the first two lines of what follows. */
     const size_t numSrc = size_Array(src);
-    size_t       end    = groupEnd_GmDocument_(src, start);
+    size_t       end    = groupEnd_GmDocument_(d, src, start);
     while (end < numSrc && isHeadingGroup_GmDocument_(src, start, end)) {
         start = end;
-        end   = groupEnd_GmDocument_(src, start);
+        end   = groupEnd_GmDocument_(d, src, start);
     }
-    if (end < numSrc && isContinuationGroup_GmDocument_(src, end, groupEnd_GmDocument_(src, end))) {
-        end = groupEnd_GmDocument_(src, end);
+    if (end < numSrc &&
+        isContinuationGroup_GmDocument_(src, end, groupEnd_GmDocument_(d, src, end))) {
+        end = groupEnd_GmDocument_(d, src, end);
     }
     return end;
 }
@@ -378,7 +397,11 @@ static void alignPage_GmDocument_(iGmDocument *d, size_t start, iRangei content,
     int       top        = content.end;
     int       bottom     = content.start;
     for (size_t i = start; i < size_Array(&d->layout); i++) {
-        const iRect vis   = ((const iGmRun *) constAt_Array(&d->layout, i))->visBounds;
+        const iGmRun *run = constAt_Array(&d->layout, i);
+        if (isSplitFootnoteFrame_GmDocument_(d, run)) {
+            continue;
+        }
+        const iRect vis   = run->visBounds;
         const int   shift = top_Rect(vis) / pageHeight * pageHeight - colTop;
         top    = iMin(top, top_Rect(vis) - shift);
         bottom = iMax(bottom, bottom_Rect(vis) - shift);
@@ -470,6 +493,61 @@ static iBool balanceColumns_GmDocument_(iGmDocument *d, iColumnBalance *balance,
     return iTrue;
 }
 
+static void splitFootnoteFrames_GmDocument_(iGmDocument *d) {
+    /* A block that continues in the next column has a frame in each column. The frame lines
+       are only at the ends of the block. */
+    const int pageHeight = d->metrics.pageHeight;
+    for (size_t i = 0; i < size_Array(&d->layout); i++) {
+        const iGmRun frame = *(const iGmRun *) constAt_Array(&d->layout, i);
+        if (!isFootnoteFrame_GmRun(&frame)) {
+            continue;
+        }
+        const uint16_t id    = footnoteId_GmRun(&frame);
+        size_t         piece = i;
+        size_t         j     = i + 1;
+        int            pad   = INT_MAX;
+        int            top   = INT_MAX;
+        int            bottom = INT_MIN;
+        int            column = -1;
+        for (;; j++) {
+            const iGmRun *run   = j < size_Array(&d->layout) ? constAt_Array(&d->layout, j) : NULL;
+            const iBool   isEnd = !run || footnoteId_GmRun(run) != id;
+            if (!isEnd && column < 0) {
+                column = top_Rect(run->visBounds) / pageHeight;
+                pad    = top_Rect(run->visBounds) - top_Rect(frame.visBounds);
+            }
+            if (!isEnd && top_Rect(run->visBounds) / pageHeight == column) {
+                top    = iMin(top, top_Rect(run->visBounds));
+                bottom = iMax(bottom, bottom_Rect(run->visBounds));
+                continue;
+            }
+            if (column < 0 || (isEnd && piece == i)) {
+                break; /* in a single column */
+            }
+            const iRangei content = columnContentRange_GmDocument(d, column);
+            iGmRun       *pf      = at_Array(&d->layout, piece);
+            const int     pfTop   = piece == i ? top_Rect(frame.visBounds)
+                                               : iMax(content.start, top - pad);
+            const int     pfBottom = iMin(content.end, bottom + pad);
+            pf->visBounds.pos.y  = pfTop;
+            pf->visBounds.size.y = pfBottom - pfTop;
+            iChangeFlags(pf->flags, startOfLine_GmRunFlag, piece == i);
+            iChangeFlags(pf->flags, endOfLine_GmRunFlag, isEnd);
+            if (isEnd) {
+                break;
+            }
+            /* The block continues in the next column. */
+            insert_Array(&d->layout, j, &frame);
+            piece  = j++;
+            run    = constAt_Array(&d->layout, j);
+            column = top_Rect(run->visBounds) / pageHeight;
+            top    = top_Rect(run->visBounds);
+            bottom = bottom_Rect(run->visBounds);
+        }
+        i = j - 1;
+    }
+}
+
 void paginate_GmDocument_(iGmDocument *d) {
     iArray       *src     = collect_Array(copy_Array(&d->layout));
     const size_t  numSrc  = size_Array(src);
@@ -491,8 +569,8 @@ void paginate_GmDocument_(iGmDocument *d) {
     }
     for (;;) {
         while (s.pos < numSrc) {
-            size_t      end    = groupEnd_GmDocument_(src, s.pos);
-            iRangei     span   = groupSpan_GmDocument_(src, s.pos, end);
+            size_t      end    = groupEnd_GmDocument_(d, src, s.pos);
+            iRangei     span   = groupSpan_GmDocument_(d, src, s.pos, end);
             const iBool isChapter =
                 isChapterGroup_GmDocument_(src, s.pos, end) && (s.hasTitle || s.column > 0);
             const int   colEnd = balance.isActive ? s.content.start + balance.height
@@ -513,7 +591,7 @@ void paginate_GmDocument_(iGmDocument *d) {
                 /* Continue in the next column. Some of the placed groups may move along. */
                 const size_t moved =
                     isChapter ? size_Array(&colGroups)
-                              : firstMovedGroup_GmDocument_(src, &colGroups, s.pos);
+                              : firstMovedGroup_GmDocument_(d, src, &colGroups, s.pos);
                 if (moved < size_Array(&colGroups)) {
                     const iColumnGroup *group = constAt_Array(&colGroups, moved);
                     s.pos = group->src;
@@ -536,14 +614,14 @@ void paginate_GmDocument_(iGmDocument *d) {
                 s.colStart = size_Array(&d->layout);
                 s.colPreId = s.lastPreId + 1;
                 s.content  = columnContentRange_GmDocument(d, s.column);
-                end        = groupEnd_GmDocument_(src, s.pos);
-                const iRangei newSpan = groupSpan_GmDocument_(src, s.pos, end);
+                end        = groupEnd_GmDocument_(d, src, s.pos);
+                const iRangei newSpan = groupSpan_GmDocument_(d, src, s.pos, end);
                 s.offset   = s.content.start - newSpan.start;
                 if (isChapter) {
                     /* The margin above the heading remains at the top of the page, as far as
                        the heading and the line following it fit. */
                     const iRangei block = groupSpan_GmDocument_(
-                        src, s.pos, keptWithHeadingEnd_GmDocument_(src, s.pos));
+                        d, src, s.pos, keptWithHeadingEnd_GmDocument_(d, src, s.pos));
                     s.offset += iClamp(s.content.end - (block.end + s.offset), 0,
                                        iMax(0, newSpan.start - s.srcBottom));
                 }
@@ -574,8 +652,10 @@ void paginate_GmDocument_(iGmDocument *d) {
                     meta->pixelRect.pos.y += s.offset;
                     s.lastPreId = preId;
                 }
-                s.lastBottom = iMax(s.lastBottom, bottom_Rect(run.visBounds));
-                s.srcBottom  = iMax(s.srcBottom, bottom_Rect(run.visBounds) - s.offset);
+                if (!isSplitFootnoteFrame_GmDocument_(d, &run)) {
+                    s.lastBottom = iMax(s.lastBottom, bottom_Rect(run.visBounds));
+                    s.srcBottom  = iMax(s.srcBottom, bottom_Rect(run.visBounds) - s.offset);
+                }
                 pushBack_Array(&d->layout, &run);
             }
             if (shrink) {
@@ -618,6 +698,7 @@ void paginate_GmDocument_(iGmDocument *d) {
     d->numFilledColumns = s.column + 1;
     const size_t numColumns = (s.column + perPage) / perPage * perPage;
     d->size.y = (int) numColumns * d->metrics.pageHeight;
+    splitFootnoteFrames_GmDocument_(d);
     setPageBands_GmDocument_(d);
     deinit_Array(&preTops);
     deinit_Array(&colGroups);

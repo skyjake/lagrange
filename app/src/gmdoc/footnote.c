@@ -26,29 +26,52 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "app.h"
 #include "render/text.h"
 
+/* A reference only matches a footnote of the same notation. Numbers are written as `[n]`, in
+   superscript digits, or for footnotes only, as `n: ` at the start. */
+enum iFootnoteNotation {
+    number_FootnoteNotation,
+    caret_FootnoteNotation, /* ^, ^^, ^^^ are numbered 1, 2, 3 */
+};
+
+iDeclareType(FootnoteMark)
+
+struct Impl_FootnoteMark {
+    enum iFootnoteNotation notation;
+    uint32_t               number;
+};
+
 iDeclareType(PendingInlineLink)
 
 struct Impl_PendingInlineLink {
-    uint32_t number;
-    size_t   index; /* in `inlineLinks` */
+    iFootnoteMark mark;
+    size_t        index; /* in `inlineLinks` */
 };
 
-static int cmpNumber_PendingInlineLink_(const void *a, const void *b) {
-    return iCmp(((const iPendingInlineLink *) a)->number, ((const iPendingInlineLink *) b)->number);
+static int cmpMark_PendingInlineLink_(const void *a, const void *b) {
+    const iFootnoteMark *x = &((const iPendingInlineLink *) a)->mark;
+    const iFootnoteMark *y = &((const iPendingInlineLink *) b)->mark;
+    const int cmp = iCmp(x->notation, y->notation);
+    return cmp ? cmp : iCmp(x->number, y->number);
 }
 
 static int cmp_PendingInlineLink_(const void *a, const void *b) {
-    const int cmp = cmpNumber_PendingInlineLink_(a, b);
+    const int cmp = cmpMark_PendingInlineLink_(a, b);
     return cmp ? cmp
                : iCmp(((const iPendingInlineLink *) a)->index,
                       ((const iPendingInlineLink *) b)->index);
 }
 
-static const char *parseReference_(const char *pos, const char *end, uint32_t *number_out) {
-    /* Returns the end of a `[n]` that begins at `pos`, or NULL. */
-    if (pos >= end || *pos != '[') {
-        return NULL;
+static int superscriptDigit_Char_(iChar c) {
+    switch (c) {
+        case 0x2070: return 0;
+        case 0xb9:   return 1;
+        case 0xb2:   return 2;
+        case 0xb3:   return 3;
     }
+    return c >= 0x2074 && c <= 0x2079 ? (int) (c - 0x2070) : -1;
+}
+
+static const char *parseBracket_(const char *pos, const char *end, uint32_t *number_out) {
     uint32_t number    = 0;
     int      numDigits = 0;
     for (pos++; pos < end && *pos >= '0' && *pos <= '9'; pos++) {
@@ -64,13 +87,117 @@ static const char *parseReference_(const char *pos, const char *end, uint32_t *n
     return pos + 1;
 }
 
+static const char *parseSuperscript_(const char *pos, const char *end, uint32_t *number_out) {
+    iChar ch;
+    int   len     = decodeBytes_MultibyteChar(pos, end, &ch);
+    const iBool isParen = (len > 0 && ch == 0x207d);
+    if (isParen) {
+        pos += len;
+    }
+    uint32_t number    = 0;
+    int      numDigits = 0;
+    while (pos < end && (len = decodeBytes_MultibyteChar(pos, end, &ch)) > 0) {
+        const int digit = superscriptDigit_Char_(ch);
+        if (digit < 0) {
+            break;
+        }
+        if (++numDigits > 9) {
+            return NULL;
+        }
+        number = number * 10 + (uint32_t) digit;
+        pos += len;
+    }
+    if (numDigits == 0) {
+        return NULL;
+    }
+    if (isParen) {
+        if (pos >= end || (len = decodeBytes_MultibyteChar(pos, end, &ch)) <= 0 || ch != 0x207e) {
+            return NULL;
+        }
+        pos += len;
+    }
+    *number_out = number;
+    return pos;
+}
+
+static const char *parseCarets_(const char *pos, const char *end, uint32_t *number_out) {
+    const char *start = pos;
+    while (pos < end && *pos == '^') {
+        pos++;
+    }
+    if (pos - start > 3) {
+        return NULL;
+    }
+    *number_out = (uint32_t) (pos - start);
+    return pos;
+}
+
+static const char *parseMark_(const char *pos, const char *end, iFootnoteMark *mark_out) {
+    /* Returns the end of a footnote mark that begins at `pos`, or NULL. */
+    if (pos >= end) {
+        return NULL;
+    }
+    switch ((uint8_t) *pos) {
+        case '[':
+            mark_out->notation = number_FootnoteNotation;
+            return parseBracket_(pos, end, &mark_out->number);
+        case '^':
+            mark_out->notation = caret_FootnoteNotation;
+            return parseCarets_(pos, end, &mark_out->number);
+        case 0xc2: /* lead bytes of the superscript digits and parens */
+        case 0xe2:
+            mark_out->notation = number_FootnoteNotation;
+            return parseSuperscript_(pos, end, &mark_out->number);
+    }
+    return NULL;
+}
+
+static const char *parseFootnoteMark_(const char *pos, const char *end, iFootnoteMark *mark_out) {
+    /* Footnotes may also begin with a plain number followed by a colon and a space. */
+    const char *markEnd = parseMark_(pos, end, mark_out);
+    if (markEnd) {
+        return markEnd;
+    }
+    uint32_t    number = 0;
+    const char *digits = pos;
+    for (; pos < end && *pos >= '0' && *pos <= '9'; pos++) {
+        if (pos - digits == 9) {
+            return NULL;
+        }
+        number = number * 10 + (uint32_t) (*pos - '0');
+    }
+    if (pos == digits || end - pos < 2 || pos[0] != ':' || !isSpace_Char((uint8_t) pos[1])) {
+        return NULL;
+    }
+    *mark_out = (iFootnoteMark){ number_FootnoteNotation, number };
+    return pos + 1;
+}
+
+static const char *parseReference_(iRangecc line, const char *pos, iFootnoteMark *mark_out) {
+    const char *end = parseMark_(pos, line.end, mark_out);
+    if (end && mark_out->notation == caret_FootnoteNotation) {
+        /* Carets are attached to the end of a word, unlike in math or emoticons. */
+        iChar prev = 0, next = 0;
+        if (decodePrecedingBytes_MultibyteChar(pos, line.start, &prev) <= 0 ||
+            isSpace_Char(prev) || prev == '^' || prev == '_') {
+            return NULL;
+        }
+        if (end < line.end && decodeBytes_MultibyteChar(end, line.end, &next) > 0 &&
+            !isSpace_Char(next) &&
+            (!isPunct_Char(next) || (next < 128 && strchr("([{-+_", (int) next)))) {
+            return NULL;
+        }
+    }
+    return end;
+}
+
 static iBool isFootnoteLabelSeparator_Char_(iChar c) {
     return isSpace_Char(c) || c == ':' || c == ';' || c == ',' || c == '.' || c == '-' ||
            c == '|' || c == 0x2013 /* en dash */ || c == 0x2014 /* em dash */;
 }
 
 static iRangecc footnoteLabel_(const char *start, const char *end) {
-    /* The label follows the `[n]` and any separators. */
+    /* The label follows the mark and any separators. */
     iRangecc label = { start, end };
     while (label.start < label.end) {
         iChar     ch;
@@ -84,7 +211,7 @@ static iRangecc footnoteLabel_(const char *start, const char *end) {
     return label;
 }
 
-static void registerFootnote_GmDocument_(iGmDocument *d, uint32_t number, iGmLinkId linkId,
+static void registerFootnote_GmDocument_(iGmDocument *d, iFootnoteMark mark, iGmLinkId linkId,
                                          iRangecc label) {
     /* References before the footnote that are still unresolved point to it. */
     const char *srcStart = constBegin_String(&d->source);
@@ -94,8 +221,7 @@ static void registerFootnote_GmDocument_(iGmDocument *d, uint32_t number, iGmLin
                                    .labelEnd   = label.end - srcStart });
     const uint32_t footnote = size_Array(&d->footnotes);
     const iRanges  pending  = locateRange_SortedArray(
-        d->pendingInlineLinks, &(iPendingInlineLink){ .number = number },
-        cmpNumber_PendingInlineLink_);
+        d->pendingInlineLinks, &(iPendingInlineLink){ .mark = mark }, cmpMark_PendingInlineLink_);
     if (!isEmpty_Range(&pending)) {
         for (size_t i = pending.start; i < pending.end; i++) {
             const iPendingInlineLink *p   = constAt_SortedArray(d->pendingInlineLinks, i);
@@ -123,7 +249,8 @@ static int addFootnoteBlock_Typesetter_(iTypesetter *d, size_t layoutPos, int to
         doc->size.x - indent - style->rightMargins[text_GmLineType] * gap_Text;
     iArray block;
     init_Array(&block, sizeof(iGmRun));
-    iGmRun frame = { .flags     = decoration_GmRunFlag,
+    iGmRun frame = { .flags = decoration_GmRunFlag | startOfLine_GmRunFlag |
+                              endOfLine_GmRunFlag, /* both frame lines */
                      .mediaType = footnote_GmRunMediaType,
                      .mediaId   = footnoteId };
     pushBack_Array(&block, &frame);
@@ -157,7 +284,7 @@ static int addFootnoteBlock_Typesetter_(iTypesetter *d, size_t layoutPos, int to
     if (fn->labelEnd > fn->labelStart) {
         run.linkId   = 0;
         run.font     = style->fonts[text_GmLineType];
-        run.color    = style->colors[text_GmLineType];
+        run.color    = tmQuote_ColorId; /* like the alt text of a folded preformatted block */
         run.lineType = text_GmLineType;
         y = typesetText_Typesetter_(d, &block, &run,
                                     (iRangecc){ src + fn->labelStart, src + fn->labelEnd }, y,
@@ -182,25 +309,25 @@ void resetFootnotes_GmDocument_(iGmDocument *d) {
 }
 
 void addInlineLinks_GmDocument_(iGmDocument *d, iRangecc line, enum iGmLineType type) {
-    const char *srcStart = constBegin_String(&d->source);
-    uint32_t    number;
-    const char *prefixEnd;
-    if (type == text_GmLineType && (prefixEnd = parseReference_(line.start, line.end, &number))) {
-        /* A text line that begins with `[n]` is a footnote, not a reference. */
+    const char   *srcStart = constBegin_String(&d->source);
+    iFootnoteMark mark;
+    const char   *pos = line.start;
+    const char   *prefixEnd;
+    if (type == text_GmLineType && (prefixEnd = parseFootnoteMark_(line.start, line.end, &mark))) {
+        /* A text line that begins with a mark is a footnote, not a reference. */
         const iRangecc label = footnoteLabel_(prefixEnd, line.end);
         if (!isEmpty_Range(&label)) {
-            registerFootnote_GmDocument_(d, number, 0, label);
+            registerFootnote_GmDocument_(d, mark, 0, label);
         }
-        line.start = prefixEnd;
+        pos = prefixEnd;
     }
-    for (const char *pos = line.start; pos < line.end; pos++) {
-        const char *end = parseReference_(pos, line.end, &number);
+    for (; pos < line.end; pos++) {
+        const char *end = parseReference_(line, pos, &mark);
         if (end) {
             pushBack_Array(&d->inlineLinks,
                            &(iGmInlineLink){ .start = pos - srcStart, .end = end - srcStart });
-            insert_SortedArray(
-                d->pendingInlineLinks,
-                &(iPendingInlineLink){ number, size_Array(&d->inlineLinks) - 1 });
+            insert_SortedArray(d->pendingInlineLinks,
+                               &(iPendingInlineLink){ mark, size_Array(&d->inlineLinks) - 1 });
             pos = end - 1;
         }
     }
@@ -208,9 +335,9 @@ void addInlineLinks_GmDocument_(iGmDocument *d, iRangecc line, enum iGmLineType 
 
 void addFootnote_GmDocument_(iGmDocument *d, iGmLinkId linkId) {
     const iGmLink *link = constAt_PtrArray(&d->links, linkId - 1);
-    uint32_t       number;
+    iFootnoteMark  mark;
     const char    *prefixEnd =
-        parseReference_(link->labelRange.start, link->labelRange.end, &number);
+        parseFootnoteMark_(link->labelRange.start, link->labelRange.end, &mark);
     if (!prefixEnd) {
         return;
     }
@@ -219,7 +346,7 @@ void addFootnote_GmDocument_(iGmDocument *d, iGmLinkId linkId) {
         equal_Rangecc(label, cstr_String(&link->url))) {
         label.start = label.end;
     }
-    registerFootnote_GmDocument_(d, number, linkId, label);
+    registerFootnote_GmDocument_(d, mark, linkId, label);
 }
 
 void dismissRewrappedFootnotes_GmDocument_(iGmDocument *d) {
