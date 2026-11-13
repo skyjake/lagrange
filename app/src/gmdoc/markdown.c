@@ -26,6 +26,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <ctype.h>
 
+/* Link destination with an optional title, which is dropped. The URL may contain balanced
+   parentheses. */
+#define linkDestination_ \
+    "\\(\\s*((?:[^()\\s]|\\([^()\\s]*\\))+)(?:\\s+(?:\"[^\"]*\"|'[^']*'))?\\s*\\)"
+
 iDeclareType(PendingLink)
 struct Impl_PendingLink {
     iString *url;
@@ -62,8 +67,36 @@ static void replaceInlineLinks_(iString *line, const iRegExp *pattern, iArray *p
     deinit_String(&result);
 }
 
+static void separateFences_(iString *source) {
+    /* Fences are moved onto their own lines. One that already is keeps its info string. */
+    iRegExp     *pattern = new_RegExp("^```[^`\n]*$|```", multiLine_RegExpOption);
+    iRegExpMatch m;
+    iString      result;
+    const char  *pos = constBegin_String(source);
+    const char  *end = constEnd_String(source);
+    init_RegExpMatch(&m);
+    init_String(&result);
+    while (matchString_RegExp(pattern, source, &m)) {
+        const iRangecc fence = capturedRange_RegExpMatch(&m, 0);
+        appendRange_String(&result, (iRangecc){ pos, fence.start });
+        if ((fence.start == constBegin_String(source) || fence.start[-1] == '\n') &&
+            (fence.end == end || *fence.end == '\n')) {
+            appendRange_String(&result, fence);
+        }
+        else {
+            appendCStr_String(&result, "\n```\n");
+        }
+        pos = fence.end;
+    }
+    appendRange_String(&result, (iRangecc){ pos, end });
+    set_String(source, &result);
+    deinit_String(&result);
+    iRelease(pattern);
+}
+
 static void flushPendingLinks_(iArray *links, const iString *source, iString *out) {
-    iRegExp *namePattern = new_RegExp("\n\\s*\\[(.+?)\\]\\s*:\\s*([^\n]+)", 0);
+    iRegExp *namePattern =
+        new_RegExp("^[ \t]{0,3}\\[([^]\n]+)\\]:[ \t]*(\\S+)", multiLine_RegExpOption);
     if (!endsWith_String(out, "\n")) {
         appendCStr_String(out, "\n");
     }
@@ -93,14 +126,14 @@ void convertMarkdownToGemtext_GmDocument_(iGmDocument *d) {
     iAssert(d->origFormat == markdown_SourceFormat);
     /* Get rid of indented preformats. */ {
         iArray        *pendingLinks     = collectNew_Array(sizeof(iPendingLink));
-        const iRegExp *imageLinkPattern = iClob(new_RegExp("\n?!\\[(.+)\\]\\(([^)]+)\\)\n?", 0));
-        const iRegExp *linkPattern      = iClob(new_RegExp("\\[([^]]+)\\](?:\\(([^)]+)\\)|\\[([^]]+)\\])", 0));
-        const iRegExp *standaloneLinkPattern = iClob(new_RegExp("^[\\s*_]*\\[(.+?)\\]\\(([^)]+)\\)[\\s*_]*$", 0));
-        const iRegExp *namePattern      = iClob(new_RegExp("\\s*\\[(.+?)\\]\\s*:\\s*([^\n]+)", 0));
+        const iRegExp *imageLinkPattern = iClob(new_RegExp("\n?!\\[([^]]*)\\]" linkDestination_ "\n?", 0));
+        const iRegExp *linkPattern      = iClob(new_RegExp("\\[([^]]+)\\](?:" linkDestination_ "|\\[([^]]+)\\])", 0));
+        const iRegExp *standaloneLinkPattern = iClob(new_RegExp("^[\\s*_]*\\[([^]]+)\\]" linkDestination_ "[\\s*_]*$", 0));
+        const iRegExp *namePattern      = iClob(new_RegExp("^\\s{0,3}\\[([^]]+)\\]:\\s*\\S+.*$", 0));
         iString result;
         init_String(&result);
         replace_String(&d->source, "&nbsp;", "\u00a0");
-        replaceRegExp_String(&d->source, iClob(new_RegExp("```", 0)), "\n```\n", NULL, NULL);
+        separateFences_(&d->source);
         iRangecc line = iNullRange;
         iBool isPre = iFalse;
         iBool isBlock = iFalse;
@@ -108,9 +141,10 @@ void convertMarkdownToGemtext_GmDocument_(iGmDocument *d) {
         int   numLinks    = 0;
         while (nextSplit_Rangecc(range_String(&d->source), "\n", &line)) {
             if (!isPre && !isBlock) {
-                if (equal_Rangecc(line, "```")) {
+                if (startsWith_Rangecc(line, "```")) {
                     isBlock = iTrue;
-                    appendCStr_String(&result, "\n```");
+                    appendCStr_String(&result, "\n");
+                    appendRange_String(&result, line); /* keeps the info string */
                     continue;
                 }
                 if (*line.start == '#') {
@@ -139,8 +173,11 @@ void convertMarkdownToGemtext_GmDocument_(iGmDocument *d) {
                 isLastEmpty = iFalse;
             }
             else if (isBlock) {
-                if (equal_Rangecc(line, "```")) {
-                    isBlock = iFalse;
+                iRangecc trimmed = line;
+                trim_Rangecc(&trimmed);
+                if (equal_Rangecc(trimmed, "```")) {
+                    isBlock     = iFalse;
+                    isLastEmpty = iTrue; /* the next line begins a paragraph */
                     appendCStr_String(&result, "\n```\n");
                 }
                 else {
