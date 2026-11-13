@@ -174,9 +174,27 @@ iLocalDef iBool isHyphenated_GmRun(const iGmRun *d) {
     return d->mediaType != max_MediaType && d->flags & hyphen_GmRunFlag;
 }
 
+/* Runs of an open footnote block show the text of a link line elsewhere in the source. */
+#define footnote_GmRunMediaType (max_MediaType + 1)
+
+iLocalDef uint16_t footnoteId_GmRun(const iGmRun *d) {
+    return d->mediaType == footnote_GmRunMediaType ? d->mediaId : 0;
+}
+
 iBool       isJustified_GmRun       (const iGmRun *);
 int         drawBoundWidth_GmRun    (const iGmRun *);
 iRangecc    findLoc_GmRun           (const iGmRun *, iInt2 pos);
+int         advanceToLoc_GmRun      (const iGmRun *, const char *loc); /* from the left edge */
+
+iDeclareType(GmInlineLink)
+
+/* A `[n]` reference in the text, pointing to a later link whose label begins with `[n]`. */
+struct Impl_GmInlineLink {
+    size_t    start; /* source offsets */
+    size_t    end;
+    uint32_t  number;
+    iGmLinkId linkId; /* zero if unresolved */
+};
 
 enum iGmPreMetaFlag {
     folded_GmPreMetaFlag   = iBit(1),
@@ -294,6 +312,7 @@ void    finishLayout_GmDocument         (iGmDocument *); /* lays out all of the 
 iBool   updateOpenURLs_GmDocument       (iGmDocument *);
 void    updateVisitedLinks_GmDocument   (iGmDocument *); /* check all links for visited status */
 void    foldPre_GmDocument              (iGmDocument *, uint16_t preId);
+iBool   toggleFootnote_GmDocument       (iGmDocument *, size_t inlineLink); /* returns True if changed */
 void    invalidatePalette_GmDocument    (iGmDocument *);
 void    makePaletteGlobal_GmDocument    (const iGmDocument *); /* copies document colors to the global palette */
 
@@ -377,6 +396,7 @@ iRangecc        findText_GmDocument             (const iGmDocument *, const iStr
 iRangecc        findTextBefore_GmDocument       (const iGmDocument *, const iString *text, const char *before);
 const iGmRun *  findRun_GmDocument              (const iGmDocument *, iInt2 pos);
 iRangecc        findLoc_GmDocument              (const iGmDocument *, iInt2 pos);
+iRangecc        findLocInFootnote_GmDocument    (const iGmDocument *, iInt2 pos, uint16_t footnoteId); /* zero: outside footnotes */
 const iGmRun *  findRunAtLoc_GmDocument         (const iGmDocument *, const char *loc);
 const iGmRun *  precedingRun_GmDocument         (const iGmDocument *, const iGmRun *run);
 const iGmRun *  followingRun_GmDocument         (const iGmDocument *, const iGmRun *run);
@@ -400,6 +420,12 @@ int             linkFlags_GmDocument    (const iGmDocument *, iGmLinkId linkId);
 enum iColorId   linkColor_GmDocument    (const iGmDocument *, iGmLinkId linkId, enum iGmLinkPart part);
 const iTime *   linkTime_GmDocument     (const iGmDocument *, iGmLinkId linkId);
 iBool           isMediaLink_GmDocument  (const iGmDocument *, iGmLinkId linkId);
+
+iRanges         inlineLinksIn_GmDocument(const iGmDocument *, iRangecc text); /* indices overlapping the text */
+const iGmInlineLink *inlineLink_GmDocument(const iGmDocument *, size_t index);
+iRangecc        inlineLinkRange_GmDocument(const iGmDocument *, size_t index);
+iBool           isFootnoteOpen_GmDocument(const iGmDocument *, size_t inlineLink);
+uint32_t        inlineLinksGen_GmDocument(const iGmDocument *); /* changes when references are resolved */
 
 size_t          numPre_GmDocument       (const iGmDocument *);
 const iGmPreMeta *preMeta_GmDocument    (const iGmDocument *, uint16_t preId);

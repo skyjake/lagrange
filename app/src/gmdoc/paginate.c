@@ -45,6 +45,14 @@ static size_t groupEnd_GmDocument_(const iArray *runs, size_t start) {
        them, and captions to the run that precedes them. */
     const size_t n = size_Array(runs);
     size_t       i = start;
+    const uint16_t footnoteId = i < n ? footnoteId_GmRun(constAt_Array(runs, i)) : 0;
+    if (footnoteId) {
+        /* A footnote block is a single group. */
+        while (i < n && footnoteId_GmRun(constAt_Array(runs, i)) == footnoteId) {
+            i++;
+        }
+        return i;
+    }
     while (i < n && isAttachedDecoration_GmRun_(constAt_Array(runs, i))) {
         i++;
     }

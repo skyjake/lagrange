@@ -293,6 +293,13 @@ void init_GmDocument(iGmDocument *d) {
     d->numChapters = 0;
     d->coverImage  = 0;
     init_Array(&d->preMeta, sizeof(iGmPreMeta));
+    init_Array(&d->footnotes, sizeof(iGmFootnote));
+    init_Array(&d->inlineLinks, sizeof(iGmInlineLink));
+    d->pendingInlineLinks = NULL;
+    d->inlineLinksGen = 0;
+    init_IntSet(&d->openFootnotes);
+    d->footnoteWidth = 0;
+    d->footnoteFontKey = 0;
     d->themeSeed = 0;
     d->layoutFontKey = 0;
     d->siteIcon = 0;
@@ -314,6 +321,10 @@ void deinit_GmDocument(iGmDocument *d) {
     deinit_String(&d->title);
     clearLinks_GmDocument_(d);
     deinit_PtrArray(&d->links);
+    deinit_IntSet(&d->openFootnotes);
+    delete_SortedArray(d->pendingInlineLinks);
+    deinit_Array(&d->inlineLinks);
+    deinit_Array(&d->footnotes);
     deinit_Array(&d->preMeta);
     deinit_Array(&d->pageBands);
     deinit_Array(&d->headings);
@@ -1065,6 +1076,7 @@ static void importMore_GmDocument_(iGmDocument *d) {
 static void import_GmDocument_(iGmDocument *d) {
     deleteTypesetter_GmDocument_(d);
     invalidateParse_GmDocument_(d);
+    clear_IntSet(&d->openFootnotes); /* offsets refer to the old source */
     d->maxLineWidth = -1;
     d->format = d->origFormat;
     d->flags.isConvertedMarkdown = iFalse;
@@ -1151,6 +1163,26 @@ void foldPre_GmDocument(iGmDocument *d, uint16_t preId) {
         iGmPreMeta *meta = at_Array(&d->preMeta, preId - 1);
         meta->flags ^= folded_GmPreMetaFlag;
     }
+}
+
+iBool toggleFootnote_GmDocument(iGmDocument *d, size_t inlineLink) {
+    const iGmInlineLink *ref = inlineLink_GmDocument(d, inlineLink);
+    if (!ref || !ref->linkId) {
+        return iFalse;
+    }
+    if (remove_IntSet(&d->openFootnotes, (int) ref->start)) {
+        return iTrue;
+    }
+    /* Only one block may be open below each wrapped line. */
+    const iGmRun *run = findRunAtLoc_GmDocument(d, constBegin_String(&d->source) + ref->start);
+    if (run) {
+        const iRanges onLine = inlineLinksIn_GmDocument(d, run->text);
+        for (size_t i = onLine.start; i < onLine.end; i++) {
+            remove_IntSet(&d->openFootnotes, (int) inlineLink_GmDocument(d, i)->start);
+        }
+    }
+    insert_IntSet(&d->openFootnotes, (int) ref->start);
+    return iTrue;
 }
 
 void updateVisitedLinks_GmDocument(iGmDocument *d) {
@@ -1300,6 +1332,8 @@ size_t memorySize_GmDocument(const iGmDocument *d) {
            size_String(&d->source) +
            size_Array(&d->layout) * sizeof(iGmRun) +
            size_Array(&d->links)  * sizeof(iGmLink) +
+           size_Array(&d->footnotes) * sizeof(iGmFootnote) +
+           size_Array(&d->inlineLinks) * sizeof(iGmInlineLink) +
            memorySize_Media(d->media);
 }
 
@@ -1392,11 +1426,53 @@ iRangecc findLoc_GmDocument(const iGmDocument *d, iInt2 pos) {
     return iNullRange;
 }
 
+iRangecc findLocInFootnote_GmDocument(const iGmDocument *d, iInt2 pos, uint16_t footnoteId) {
+    if (!footnoteId) {
+        /* Inside a footnote block, the location is at the end of the line above it. */
+        const iGmRun *run = findRun_GmDocument(d, pos);
+        if (run && footnoteId_GmRun(run)) {
+            while ((run = precedingRun_GmDocument(d, run)) != NULL &&
+                   (footnoteId_GmRun(run) || run->flags & decoration_GmRunFlag)) {}
+            return run ? (iRangecc){ run->text.end, run->text.end } : iNullRange;
+        }
+        return run ? findLoc_GmRun(run, pos) : iNullRange;
+    }
+    /* Only the runs of the block. */
+    const iGmRun *first = NULL;
+    const iGmRun *hit   = NULL;
+    iConstForEach(Array, i, &d->layout) {
+        const iGmRun *run = i.value;
+        if (footnoteId_GmRun(run) != footnoteId || run->flags & decoration_GmRunFlag) {
+            if (first) {
+                break; /* runs of a block are consecutive */
+            }
+            continue;
+        }
+        if (!first) {
+            first = run;
+        }
+        /* Later runs on the same line only if the position is past their left edge. */
+        if (top_Rect(run->bounds) <= pos.y &&
+            (!hit || top_Rect(hit->bounds) != top_Rect(run->bounds) ||
+             pos.x >= left_Rect(run->bounds))) {
+            hit = run;
+        }
+    }
+    if (!first) {
+        return iNullRange;
+    }
+    if (!hit) {
+        return (iRangecc){ first->text.start, first->text.start };
+    }
+    const iRangecc loc = findLoc_GmRun(hit, pos);
+    return loc.start ? loc : (iRangecc){ hit->text.end, hit->text.end };
+}
+
 const iGmRun *findRunAtLoc_GmDocument(const iGmDocument *d, const char *textCStr) {
     iConstForEach(Array, i, &d->layout) {
         const iGmRun *run = i.value;
-        if (run->flags & decoration_GmRunFlag) {
-            continue;
+        if (run->flags & decoration_GmRunFlag || footnoteId_GmRun(run)) {
+            continue; /* footnote blocks are not in source order */
         }
         if (contains_Range(&run->text, textCStr) || run->text.start > textCStr /* went past */) {
             return run;
@@ -1407,6 +1483,9 @@ const iGmRun *findRunAtLoc_GmDocument(const iGmDocument *d, const char *textCStr
 
 const char *sourceLoc_GmDocument(const iGmDocument *d, const iGmRun *run) {
     const iRangecc src = range_String(&d->source);
+    if (footnoteId_GmRun(run)) {
+        return NULL; /* shows a link line from elsewhere */
+    }
     if (~run->flags & decoration_GmRunFlag && run->text.start >= src.start &&
         run->text.start <= src.end) {
         return run->text.start;
@@ -1561,6 +1640,53 @@ iBool isMediaLink_GmDocument(const iGmDocument *d, iGmLinkId linkId) {
     return iFalse;
 }
 
+iRanges inlineLinksIn_GmDocument(const iGmDocument *d, iRangecc text) {
+    const iRangecc src = range_String(&d->source);
+    const size_t   num = size_Array(&d->inlineLinks);
+    if (!num || text.start < src.start || text.start > src.end) {
+        return (iRanges){ 0, 0 };
+    }
+    const size_t start = text.start - src.start;
+    const size_t end   = text.end - src.start;
+    size_t lo = 0, hi = num;
+    while (lo < hi) {
+        const size_t mid = (lo + hi) / 2;
+        if (constValue_Array(&d->inlineLinks, mid, iGmInlineLink).end <= start) {
+            lo = mid + 1;
+        }
+        else {
+            hi = mid;
+        }
+    }
+    size_t last = lo;
+    while (last < num && constValue_Array(&d->inlineLinks, last, iGmInlineLink).start < end) {
+        last++;
+    }
+    return (iRanges){ lo, last };
+}
+
+const iGmInlineLink *inlineLink_GmDocument(const iGmDocument *d, size_t index) {
+    return index < size_Array(&d->inlineLinks) ? constAt_Array(&d->inlineLinks, index) : NULL;
+}
+
+iRangecc inlineLinkRange_GmDocument(const iGmDocument *d, size_t index) {
+    const iGmInlineLink *ref = inlineLink_GmDocument(d, index);
+    if (!ref) {
+        return iNullRange;
+    }
+    const char *src = constBegin_String(&d->source);
+    return (iRangecc){ src + ref->start, src + ref->end };
+}
+
+iBool isFootnoteOpen_GmDocument(const iGmDocument *d, size_t inlineLink) {
+    const iGmInlineLink *ref = inlineLink_GmDocument(d, inlineLink);
+    return ref && contains_IntSet(&d->openFootnotes, (int) ref->start);
+}
+
+uint32_t inlineLinksGen_GmDocument(const iGmDocument *d) {
+    return d->inlineLinksGen;
+}
+
 const iString *title_GmDocument(const iGmDocument *d) {
     return &d->title;
 }
@@ -1603,6 +1729,16 @@ int drawBoundWidth_GmRun(const iGmRun *d) {
         width -= measureRange_Text(d->font, range_CStr("-")).advance.x;
     }
     return (d->isRTL ? -1 : 1) * width;
+}
+
+int advanceToLoc_GmRun(const iGmRun *d, const char *loc) {
+    iWrapText wt = { .text     = d->text,
+                     .mode     = anyCharacter_WrapTextMode,
+                     .maxWidth = isJustified_GmRun(d) ? iAbsi(drawBoundWidth_GmRun(d)) : 0,
+                     .justify  = isJustified_GmRun(d),
+                     .hitChar  = loc };
+    measure_WrapText(&wt, d->font);
+    return wt.hitAdvance_out.x;
 }
 
 iRangecc findLoc_GmRun(const iGmRun *d, iInt2 pos) {

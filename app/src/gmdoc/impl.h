@@ -29,6 +29,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "documentstyle.h"
 
 #include <the_Foundation/archive.h>
+#include <the_Foundation/intset.h>
 #include <the_Foundation/ptrarray.h>
 #include <the_Foundation/stringarray.h>
 #include <the_Foundation/stringset.h>
@@ -46,6 +47,18 @@ struct Impl_GmLink {
 };
 
 iDeclareTypeConstruction(GmLink)
+
+iDeclareType(GmFootnote)
+
+/* A link whose label begins with `[n]`. Ranges are source offsets. */
+struct Impl_GmFootnote {
+    uint32_t  number;
+    iGmLinkId linkId;
+    size_t    prefixStart; /* the `[n]` */
+    size_t    prefixEnd;
+    size_t    labelStart;  /* rest of the label; empty if it only repeats the URL */
+    size_t    labelEnd;
+};
 
 iDeclareType(GmPageBands)
 
@@ -67,6 +80,7 @@ struct Impl_GmParser {
     iArray  *oldPreMeta; /* fold states from before reparsing */
     iBool    isNormalized;      /* same for the whole document */
     iBool    isLocalOrInternal; /* may refer to the user's data directory */
+    iBool    hasFootnotes;      /* `[n]` references are looked for */
     /* Long-range layout state, for seeding the typesetter anywhere. */
     iBool    isPrevPre;     /* previous line was preformatted (for indents) */
     size_t   indentPos;     /* offset of the line that enables indents */
@@ -139,6 +153,13 @@ struct Impl_GmDocument {
     int       numChapters;
     iGmLinkId coverImage; /* link shown only as its image */
     iArray    preMeta; /* metadata about preformatted blocks */
+    iArray    footnotes;   /* GmFootnotes in source order */
+    iArray    inlineLinks; /* GmInlineLinks in source order */
+    iSortedArray *pendingInlineLinks; /* unresolved references by number */
+    uint32_t  inlineLinksGen;
+    iIntSet   openFootnotes; /* source offsets of the references whose block is open */
+    int       footnoteWidth;   /* layout width and fonts of the open footnotes */
+    uint32_t  footnoteFontKey;
     iDocumentStyle style; /* set up for the current layout */
     int       ansiEscapes;
     uint32_t  themeSeed;

@@ -79,12 +79,23 @@ struct Impl_DocumentViewHost {
     void            (*pageTurnBegins)       (iAnyObject *);
 };
 
+iDeclareType(VisibleInlineLink)
+
+struct Impl_VisibleInlineLink {
+    iRect         rect;       /* the `[n]` in document coordinates */
+    size_t        inlineLink; /* index in the document */
+    iGmLinkId     linkId;
+    iBool         isOpen;
+    const iGmRun *run;
+};
+
 struct Impl_DocumentView {
     iWidget *       owner;
     const iDocumentViewHost *host;
     iBanner *       banner;
     iRangecc *      selectMark;     /* TODO: Should View own these? */
     iRangecc *      foundMark;
+    uint16_t        selectFootnoteId; /* selection is inside this footnote block; zero if none */
     int             flags;
     iGmDocument *   doc;
     int             pageMargin;
@@ -98,10 +109,13 @@ struct Impl_DocumentView {
     iPtrArray       visiblePre;
     iPtrArray       visibleMedia;    /* currently playing audio / ongoing downloads */
     iPtrArray       visibleWideRuns; /* scrollable blocks; TODO: merge into `visiblePre` */
+    iArray          visibleInlineLinks; /* VisibleInlineLinks; resolved ones only */
+    uint32_t        visibleInlineLinksGen; /* document's resolution state when built */
     const iGmRun *  hoverPre;        /* for clicking */
     const iGmRun *  hoverAltPre;     /* for drawing alt text */
     const iGmRun *  hoverLink;
     const iGmRun *  hoverKeyLink;    /* hover set via keyboard */
+    size_t          hoverInlineLink; /* index in the document; iInvalidPos if none */
     iArray          wideRunOffsets;
     iAnim           animWideRunOffset;
     uint16_t        animWideRunId;
@@ -180,6 +194,10 @@ int     viewPos_DocumentView            (const iDocumentView *);
 iRangei visibleRange_DocumentView       (const iDocumentView *);
 float   normScrollPos_DocumentView      (const iDocumentView *);
 iRangecc sourceLoc_DocumentView         (const iDocumentView *, iInt2 pos);
+iRangecc selectionLoc_DocumentView      (const iDocumentView *, iInt2 pos); /* within `selectFootnoteId` */
+uint16_t footnoteAt_DocumentView        (const iDocumentView *, iInt2 pos);
+iGmLinkId hoverLinkId_DocumentView      (const iDocumentView *); /* includes inline links */
+const iGmRun *hoverRun_DocumentView     (const iDocumentView *);
 iRect   runRect_DocumentView            (const iDocumentView *, const iGmRun *run);
 const iGmRun *lastVisibleLink_DocumentView(const iDocumentView *);
 size_t  visibleLinkOrdinal_DocumentView (const iDocumentView *, iGmLinkId linkId);

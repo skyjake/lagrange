@@ -1034,6 +1034,148 @@ static iBool isImageOnly_Typesetter_(const iTypesetter *d) {
             archiveEntryPath_GmDocument_(doc, linkUrl_GmDocument(doc, linkId)));
 }
 
+static const iGmFootnote *footnote_GmDocument_(const iGmDocument *d, iGmLinkId linkId) {
+    size_t lo = 0, hi = size_Array(&d->footnotes);
+    while (lo < hi) {
+        const size_t       mid = (lo + hi) / 2;
+        const iGmFootnote *fn  = constAt_Array(&d->footnotes, mid);
+        if (fn->linkId == linkId) {
+            return fn;
+        }
+        if (fn->linkId < linkId) {
+            lo = mid + 1;
+        }
+        else {
+            hi = mid;
+        }
+    }
+    return NULL;
+}
+
+static int typesetFootnoteText_Typesetter_(iTypesetter *d, iArray *dest, const iGmRun *style,
+                                           iRangecc text, int y, int indent, int maxWidth,
+                                           enum iWrapTextMode mode) {
+    /* Returns the position below the wrapped lines. */
+    iRunTypesetter rts;
+    init_RunTypesetter_(&rts);
+    rts.run           = *style;
+    rts.pos           = init_I2(0, y);
+    rts.lineSpacing   = d->prefs->lineSpacing.value;
+    rts.isWordWrapped = iTrue;
+    rts.layoutWidth   = d->doc->size.x;
+    rts.indent        = indent;
+    rts.baseFont      = style->font;
+    rts.baseColor     = style->color;
+    iWrapText wrapText = { .text     = text,
+                           .maxWidth = maxWidth,
+                           .mode     = mode,
+                           .wrapFunc = typesetOneLine_RunTypesetter_,
+                           .context  = &rts };
+    measure_WrapText(&wrapText, style->font);
+    pushBackN_Array(dest, constData_Array(&rts.layout), size_Array(&rts.layout));
+    const int bottom = rts.pos.y;
+    deinit_RunTypesetter_(&rts);
+    return bottom;
+}
+
+static int addFootnoteBlock_Typesetter_(iTypesetter *d, size_t layoutPos, int top,
+                                        size_t inlineLink, uint16_t footnoteId) {
+    /* Inserts the runs of a footnote block and returns its height. */
+    iGmDocument          *doc   = d->doc;
+    const iDocumentStyle *style = d->style;
+    const iGmInlineLink  *ref   = constAt_Array(&doc->inlineLinks, inlineLink);
+    const iGmFootnote    *fn    = footnote_GmDocument_(doc, ref->linkId);
+    if (!fn) {
+        return 0;
+    }
+    const iGmLink *link    = constAt_PtrArray(&doc->links, ref->linkId - 1);
+    const char    *src     = constBegin_String(&doc->source);
+    const iInt2    margin  = preRunMargin_GmDocument(doc, 0);
+    const int      indent  = style->indents[text_GmLineType] * gap_Text;
+    const int      width   = doc->size.x - indent - style->rightMargins[text_GmLineType] * gap_Text;
+    const int      bandTop = top + gap_Text;
+    iArray block;
+    init_Array(&block, sizeof(iGmRun));
+    iGmRun frame = { .flags     = decoration_GmRunFlag,
+                     .mediaType = footnote_GmRunMediaType,
+                     .mediaId   = footnoteId };
+    pushBack_Array(&block, &frame);
+    /* The `[n]` and the URL are the clickable link. */
+    iGmRun run = { .linkId    = ref->linkId,
+                   .font      = style->fonts[link_GmLineType],
+                   .color     = style->colors[link_GmLineType],
+                   .lineType  = link_GmLineType,
+                   .mediaType = footnote_GmRunMediaType,
+                   .mediaId   = footnoteId,
+                   .flags     = notJustified_GmRunFlag };
+    if (!d->isMono && !d->prefs->boldLinkVisited.value &&
+        link->flags & visited_GmLinkFlag) {
+        run.font = style->fonts[text_GmLineType];
+    }
+    const iRangecc prefix = { src + fn->prefixStart, src + fn->prefixEnd };
+    const int      urlPos = measureRange_Text(run.font, prefix).advance.x +
+                            measureRange_Text(run.font, range_CStr(" ")).advance.x;
+    int y = bandTop + margin.y;
+    typesetFootnoteText_Typesetter_(d, &block, &run, prefix, y, indent, 0, word_WrapTextMode);
+    y = typesetFootnoteText_Typesetter_(d, &block, &run, link->urlRange, y, indent + urlPos,
+                                        width - urlPos, anyCharacter_WrapTextMode);
+    if (fn->labelEnd > fn->labelStart) {
+        run.linkId   = 0;
+        run.font     = style->fonts[text_GmLineType];
+        run.color    = style->colors[text_GmLineType];
+        run.lineType = text_GmLineType;
+        y = typesetFootnoteText_Typesetter_(d, &block, &run,
+                                            (iRangecc){ src + fn->labelStart, src + fn->labelEnd },
+                                            y, indent, width, word_WrapTextMode);
+    }
+    const int bandBottom = y + margin.y;
+    ((iGmRun *) at_Array(&block, 0))->visBounds =
+        init_Rect(0, bandTop, doc->size.x, bandBottom - bandTop);
+    insertN_Array(d->layout, layoutPos, constData_Array(&block), size_Array(&block));
+    deinit_Array(&block);
+    return bandBottom + gap_Text - top;
+}
+
+static void addFootnoteBlocks_Typesetter_(iTypesetter *d, size_t numRunsAdded) {
+    /* An open footnote is shown below the wrapped line of its reference. The rest of the
+       paragraph moves down. */
+    iGmDocument *doc = d->doc;
+    if (isEmpty_IntSet(&doc->openFootnotes)) {
+        return;
+    }
+    for (size_t i = size_Array(d->layout) - numRunsAdded; i < size_Array(d->layout); i++) {
+        const iGmRun *run  = constAt_Array(d->layout, i);
+        const iRanges refs = inlineLinksIn_GmDocument(doc, run->text);
+        size_t        open = iInvalidPos;
+        size_t        pos  = 0;
+        for (size_t j = refs.start; j < refs.end; j++) {
+            if (locate_IntSet(&doc->openFootnotes, (int) inlineLink_GmDocument(doc, j)->start,
+                              &pos)) {
+                open = j;
+                break;
+            }
+        }
+        if (open == iInvalidPos || pos >= 2047 /* see GmRun::mediaId */ ||
+            !resolveInlineLink_GmDocument_(doc, open)) {
+            continue;
+        }
+        const int    top     = (i + 1 < size_Array(d->layout) ? top_Rect(run[1].visBounds)
+                                                              : d->pos.y);
+        const size_t oldSize = size_Array(d->layout);
+        const int    height  = addFootnoteBlock_Typesetter_(d, i + 1, top, open, pos + 1);
+        const size_t numAdded = size_Array(d->layout) - oldSize;
+        for (size_t k = i + 1 + numAdded; k < size_Array(d->layout); k++) {
+            iGmRun *later = at_Array(d->layout, k);
+            later->visBounds.pos.y += height;
+            if (!isEmpty_Rect(later->bounds)) {
+                later->bounds.pos.y += height;
+            }
+        }
+        d->pos.y += height;
+        i += numAdded;
+    }
+}
+
 static void typesetLine_Typesetter_(iTypesetter *d) {
     parseUntil_GmDocument_(d->doc, d->contentLine.end);
     d->line = d->contentLine;
@@ -1091,6 +1233,10 @@ static void typesetLine_Typesetter_(iTypesetter *d) {
     markEndOfLine_Typesetter_(d, numRunsAdded);
     if (d->type == link_GmLineType) {
         addLinkContent_Typesetter_(d);
+    }
+    else if (d->type == text_GmLineType || d->type == bullet_GmLineType ||
+             d->type == quote_GmLineType) {
+        addFootnoteBlocks_Typesetter_(d, numRunsAdded);
     }
     if (d->type == heading1_GmLineType) {
         d->numHeading1++;
@@ -1438,8 +1584,8 @@ const iGmRun *findKeptRun_Typesetter_(const iTypesetter *d) {
     const iGmRun  *found = NULL;
     iReverseConstForEach(Array, i, d->layout) {
         const iGmRun *run = i.value;
-        if (run->flags & decoration_GmRunFlag || run->text.start < src.start ||
-            run->text.start > src.end) {
+        if (run->flags & decoration_GmRunFlag || footnoteId_GmRun(run) ||
+            run->text.start < src.start || run->text.start > src.end) {
             continue;
         }
         if (run->text.start >= d->keepPos) {

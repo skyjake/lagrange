@@ -323,6 +323,108 @@ static void updateContext_GmParser_(iGmParser *d, size_t offset, iBool enablesIn
     }
 }
 
+iDeclareType(PendingInlineLink)
+
+struct Impl_PendingInlineLink {
+    uint32_t number;
+    size_t   index; /* in `inlineLinks` */
+};
+
+static int cmpNumber_PendingInlineLink_(const void *a, const void *b) {
+    return iCmp(((const iPendingInlineLink *) a)->number, ((const iPendingInlineLink *) b)->number);
+}
+
+static int cmp_PendingInlineLink_(const void *a, const void *b) {
+    const int cmp = cmpNumber_PendingInlineLink_(a, b);
+    return cmp ? cmp
+               : iCmp(((const iPendingInlineLink *) a)->index,
+                      ((const iPendingInlineLink *) b)->index);
+}
+
+static const char *parseReference_(const char *pos, const char *end, uint32_t *number_out) {
+    /* Returns the end of a `[n]` that begins at `pos`, or NULL. */
+    if (pos >= end || *pos != '[') {
+        return NULL;
+    }
+    uint32_t number    = 0;
+    int      numDigits = 0;
+    for (pos++; pos < end && *pos >= '0' && *pos <= '9'; pos++) {
+        if (++numDigits > 9) {
+            return NULL;
+        }
+        number = number * 10 + (uint32_t) (*pos - '0');
+    }
+    if (numDigits == 0 || pos >= end || *pos != ']') {
+        return NULL;
+    }
+    *number_out = number;
+    return pos + 1;
+}
+
+static iBool isFootnoteLabelSeparator_Char_(iChar c) {
+    return isSpace_Char(c) || c == ':' || c == ';' || c == ',' || c == '.' || c == '-' ||
+           c == '|' || c == 0x2013 /* en dash */ || c == 0x2014 /* em dash */;
+}
+
+static void addInlineLinks_GmParser_(iGmDocument *d, iRangecc text) {
+    const char *srcStart = constBegin_String(&d->source);
+    for (const char *pos = text.start; pos < text.end; pos++) {
+        uint32_t    number;
+        const char *end = parseReference_(pos, text.end, &number);
+        if (end) {
+            pushBack_Array(&d->inlineLinks,
+                           &(iGmInlineLink){ .start  = pos - srcStart,
+                                             .end    = end - srcStart,
+                                             .number = number });
+            insert_SortedArray(
+                d->pendingInlineLinks,
+                &(iPendingInlineLink){ number, size_Array(&d->inlineLinks) - 1 });
+            pos = end - 1;
+        }
+    }
+}
+
+static void addFootnote_GmParser_(iGmDocument *d, iGmLinkId linkId) {
+    /* References before the link that are still unresolved point to it. */
+    const iGmLink *link = constAt_PtrArray(&d->links, linkId - 1);
+    uint32_t       number;
+    const char    *prefixEnd = parseReference_(link->labelRange.start, link->labelRange.end, &number);
+    if (!prefixEnd) {
+        return;
+    }
+    iRangecc label = { prefixEnd, link->labelRange.end };
+    while (label.start < label.end) {
+        iChar     ch;
+        const int len = decodeBytes_MultibyteChar(label.start, label.end, &ch);
+        if (len <= 0 || !isFootnoteLabelSeparator_Char_(ch)) {
+            break;
+        }
+        label.start += len;
+    }
+    if (equalRange_Rangecc(label, link->urlRange) || equal_Rangecc(label, cstr_String(&link->url))) {
+        label.start = label.end;
+    }
+    const char *srcStart = constBegin_String(&d->source);
+    pushBack_Array(&d->footnotes,
+                   &(iGmFootnote){ .number      = number,
+                                   .linkId      = linkId,
+                                   .prefixStart = link->labelRange.start - srcStart,
+                                   .prefixEnd   = prefixEnd - srcStart,
+                                   .labelStart  = label.start - srcStart,
+                                   .labelEnd    = label.end - srcStart });
+    const iRanges pending = locateRange_SortedArray(
+        d->pendingInlineLinks, &(iPendingInlineLink){ .number = number },
+        cmpNumber_PendingInlineLink_);
+    if (!isEmpty_Range(&pending)) {
+        for (size_t i = pending.start; i < pending.end; i++) {
+            const iPendingInlineLink *p = constAt_SortedArray(d->pendingInlineLinks, i);
+            ((iGmInlineLink *) at_Array(&d->inlineLinks, p->index))->linkId = linkId;
+        }
+        removeRange_SortedArray(d->pendingInlineLinks, pending);
+        d->inlineLinksGen++;
+    }
+}
+
 static void parseLine_GmDocument_(iGmDocument *d, iRangecc line, const iArray *oldPreMeta) {
     /* The context updates mirror how the typesetter handles each line. */
     iGmParser   *p      = &d->parser;
@@ -384,6 +486,9 @@ static void parseLine_GmDocument_(iGmDocument *d, iRangecc line, const iArray *o
         addLink_GmDocument_(d, line);
         if (size_PtrArray(&d->links) > numLinks) {
             text = ((const iGmLink *) back_PtrArray(&d->links))->textRange;
+            if (p->hasFootnotes) {
+                addFootnote_GmParser_(d, size_PtrArray(&d->links));
+            }
         }
         else {
             type = text_GmLineType;
@@ -394,6 +499,9 @@ static void parseLine_GmDocument_(iGmDocument *d, iRangecc line, const iArray *o
         trimLine_Rangecc(&heading, type, d->parser.isNormalized);
         pushBack_Array(&d->headings,
                        &(iGmHeading){ .text = heading, .level = type - heading1_GmLineType });
+    }
+    else if (p->hasFootnotes) {
+        addInlineLinks_GmParser_(d, line);
     }
     if (d->origFormat == markdown_SourceFormat && isHRule_Rangecc_(line)) {
         return;
@@ -412,6 +520,14 @@ static void begin_GmParser_(iGmDocument *d) {
         clearLinks_GmDocument_(d);
         clear_Array(&d->headings);
         clear_Array(&d->preMeta);
+        clear_Array(&d->footnotes);
+        clear_Array(&d->inlineLinks);
+        if (!d->pendingInlineLinks) {
+            d->pendingInlineLinks =
+                new_SortedArray(sizeof(iPendingInlineLink), cmp_PendingInlineLink_);
+        }
+        clear_SortedArray(d->pendingInlineLinks);
+        d->inlineLinksGen++;
         deinit_GmParser(p);
         init_GmParser(p);
         p->isValid      = iTrue;
@@ -422,6 +538,8 @@ static void begin_GmParser_(iGmDocument *d) {
             p->isLocalOrInternal =
                 isLocalFileScheme_Rangecc(scheme) || equalCaseFast_Rangecc(scheme, "about");
         }
+        p->hasFootnotes = (d->format == gemini_SourceFormat && !d->flags.isNex &&
+                           !isGopher_GmDocument_(d));
         p->isPrevPre    = iFalse;
         p->indentPos    = iInvalidPos;
         p->firstTextPos = iInvalidPos;
@@ -461,6 +579,15 @@ void parseUntil_GmDocument_(iGmDocument *d, const char *pos) {
 
 void parsePre_GmDocument_(iGmDocument *d, uint16_t preId) {
     while (isPreOpen_GmDocument_(d, preId) && parseNextLine_GmDocument_(d)) {}
+}
+
+iBool resolveInlineLink_GmDocument_(iGmDocument *d, size_t index) {
+    while (!constValue_Array(&d->inlineLinks, index, iGmInlineLink).linkId) {
+        if (!parseNextLine_GmDocument_(d)) {
+            return iFalse;
+        }
+    }
+    return iTrue;
 }
 
 size_t preBefore_GmDocument_(const iGmDocument *d, const char *pos) {

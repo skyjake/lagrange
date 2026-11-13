@@ -82,6 +82,8 @@ void init_DocumentView(iDocumentView *d) {
     d->hoverAltPre   = NULL;
     d->hoverLink     = NULL;
     d->hoverKeyLink  = NULL;
+    d->hoverInlineLink = iInvalidPos;
+    d->selectFootnoteId = 0;
     d->animWideRunId = 0;
     init_Anim(&d->animWideRunOffset, 0);
     iZap(d->renderRuns);
@@ -99,6 +101,8 @@ void init_DocumentView(iDocumentView *d) {
     init_PtrArray(&d->visibleLinks);
     init_PtrArray(&d->visiblePre);
     init_PtrArray(&d->visibleWideRuns);
+    init_Array(&d->visibleInlineLinks, sizeof(iVisibleInlineLink));
+    d->visibleInlineLinksGen = 0;
     init_Array(&d->wideRunOffsets, sizeof(int));
     init_PtrArray(&d->visibleMedia);
     d->userHasScrolled = iFalse;
@@ -117,6 +121,7 @@ void deinit_DocumentView(iDocumentView *d) {
     deinit_Array(&d->wideRunOffsets);
     deinit_PtrArray(&d->visibleMedia);
     deinit_PtrArray(&d->visibleWideRuns);
+    deinit_Array(&d->visibleInlineLinks);
     deinit_PtrArray(&d->visiblePre);
     deinit_PtrArray(&d->visibleLinks);
     iReleasePtr(&d->doc);
@@ -440,8 +445,59 @@ iRangei visibleRange_DocumentView(const iDocumentView *d) {
     return (iRangei){ top, top + height_Rect(bounds_Widget(constAs_Widget(d->owner))) };
 }
 
+static void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
+    if (run->flags & decoration_GmRunFlag || run->mediaType || isEmpty_Range(&run->text)) {
+        return;
+    }
+    const iRanges refs = inlineLinksIn_GmDocument(d->doc, run->text);
+    for (size_t i = refs.start; i < refs.end; i++) {
+        const iGmInlineLink *ref = inlineLink_GmDocument(d->doc, i);
+        if (!ref->linkId) {
+            continue;
+        }
+        const iRangecc range = inlineLinkRange_GmDocument(d->doc, i);
+        int x0 = advanceToLoc_GmRun(run, iMax(range.start, run->text.start));
+        int x1 = advanceToLoc_GmRun(run, iMin(range.end, run->text.end));
+        if (x1 < x0) {
+            iSwap(int, x0, x1);
+        }
+        pushBack_Array(&d->visibleInlineLinks,
+                       &(iVisibleInlineLink){
+                           .rect = { init_I2(left_Rect(run->visBounds) + x0, top_Rect(run->visBounds)),
+                                     init_I2(x1 - x0, height_Rect(run->visBounds)) },
+                           .inlineLink = i,
+                           .linkId     = ref->linkId,
+                           .isOpen     = isFootnoteOpen_GmDocument(d->doc, i),
+                           .run        = run });
+    }
+}
+
+static void addVisibleInlineLinksOnly_DocumentView_(void *context, const iGmRun *run) {
+    addVisibleInlineLinks_DocumentView_(context, run);
+}
+
+static void updateVisibleInlineLinks_DocumentView_(iDocumentView *d) {
+    /* References in view may have been resolved after the last scan. */
+    if (d->visibleInlineLinksGen != inlineLinksGen_GmDocument(d->doc)) {
+        clear_Array(&d->visibleInlineLinks);
+        d->visibleInlineLinksGen = inlineLinksGen_GmDocument(d->doc);
+        render_GmDocument(d->doc, visibleRange_DocumentView(d),
+                          addVisibleInlineLinksOnly_DocumentView_, d);
+    }
+}
+
+static void invalidateInlineLink_DocumentView_(iDocumentView *d, size_t inlineLink) {
+    iConstForEach(Array, i, &d->visibleInlineLinks) {
+        const iVisibleInlineLink *vis = i.value;
+        if (vis->inlineLink == inlineLink) {
+            insert_PtrSet(d->invalidRuns, vis->run);
+        }
+    }
+}
+
 static void addVisible_DocumentView_(void *context, const iGmRun *run) {
     iDocumentView *d = context;
+    addVisibleInlineLinks_DocumentView_(d, run);
     if (~run->flags & decoration_GmRunFlag && !run->mediaId) {
         if (!d->visibleRuns.start) {
             d->visibleRuns.start = run;
@@ -516,14 +572,42 @@ void invalidateVisibleLinks_DocumentView(iDocumentView *d) {
     }
 }
 
+iGmLinkId hoverLinkId_DocumentView(const iDocumentView *d) {
+    if (d->hoverLink) {
+        return d->hoverLink->linkId;
+    }
+    if (d->hoverInlineLink != iInvalidPos) {
+        const iGmInlineLink *ref = inlineLink_GmDocument(d->doc, d->hoverInlineLink);
+        return ref ? ref->linkId : 0;
+    }
+    return 0;
+}
+
+const iGmRun *hoverRun_DocumentView(const iDocumentView *d) {
+    if (d->hoverLink) {
+        return d->hoverLink;
+    }
+    iConstForEach(Array, i, &d->visibleInlineLinks) {
+        const iVisibleInlineLink *vis = i.value;
+        if (vis->inlineLink == d->hoverInlineLink) {
+            return vis->run;
+        }
+    }
+    return NULL;
+}
+
 void updateHoverLinkInfo_DocumentView(iDocumentView *d) {
-    hostUpdateHoverLinkInfo_DocumentView_(d, d->hoverLink ? d->hoverLink->linkId : 0);
+    hostUpdateHoverLinkInfo_DocumentView_(d, hoverLinkId_DocumentView(d));
 }
 
 static void unhover_DocumentView_(iDocumentView *d) {
-    if (d->hoverLink) {
-        invalidateLink_DocumentView(d, d->hoverLink->linkId);
-        d->hoverLink = NULL;
+    if (d->hoverLink || d->hoverInlineLink != iInvalidPos) {
+        if (d->hoverLink) {
+            invalidateLink_DocumentView(d, d->hoverLink->linkId);
+        }
+        invalidateInlineLink_DocumentView_(d, d->hoverInlineLink);
+        d->hoverLink       = NULL;
+        d->hoverInlineLink = iInvalidPos;
         updateHoverLinkInfo_DocumentView(d);
     }
     d->hoverKeyLink = NULL;
@@ -533,9 +617,12 @@ void updateHover_DocumentView(iDocumentView *d, iInt2 mouse) {
     const iWidget *w            = constAs_Widget(d->owner);
     const iRect    docBounds    = documentBounds_DocumentView(d);
     const iGmRun * oldHoverLink = d->hoverLink;
+    const size_t   oldHoverInlineLink = d->hoverInlineLink;
     d->hoverPre          = NULL;
     d->hoverLink         = NULL;
+    d->hoverInlineLink   = iInvalidPos;
     const iInt2 hoverPos = documentPos_DocumentView_(d, mouse);
+    updateVisibleInlineLinks_DocumentView_(d);
     const iGmRun *selectableRun = NULL;
     if (hostIsHoverAllowed_DocumentView_(d)) {
         /* Look for any selectable text run. */
@@ -562,14 +649,25 @@ void updateHover_DocumentView(iDocumentView *d, iInt2 mouse) {
                 break;
             }
         }
+        if (!d->hoverLink) {
+            iConstForEach(Array, j, &d->visibleInlineLinks) {
+                const iVisibleInlineLink *vis = j.value;
+                if (contains_Rect(expanded_Rect(vis->rect, init_I2(gap_Text / 2, 0)), hoverPos)) {
+                    d->hoverInlineLink = vis->inlineLink;
+                    break;
+                }
+            }
+        }
     }
-    if (d->hoverLink != oldHoverLink) {
+    if (d->hoverLink != oldHoverLink || d->hoverInlineLink != oldHoverInlineLink) {
         if (oldHoverLink) {
             invalidateLink_DocumentView(d, oldHoverLink->linkId);
         }
         if (d->hoverLink) {
             invalidateLink_DocumentView(d, d->hoverLink->linkId);
         }
+        invalidateInlineLink_DocumentView_(d, oldHoverInlineLink);
+        invalidateInlineLink_DocumentView_(d, d->hoverInlineLink);
         updateHoverLinkInfo_DocumentView(d);
         refresh_Widget(w);
     }
@@ -606,9 +704,10 @@ void updateHover_DocumentView(iDocumentView *d, iInt2 mouse) {
             d->hoverPre && (!isPaged_DocumentView(d) ||
                             preIsFolded_GmDocument(d->doc, preId_GmRun(d->hoverPre)));
         setCursor_Window(get_Window(),
-                         d->hoverLink || isClickablePre ? SDL_SYSTEM_CURSOR_POINTER
-                         : selectableRun                ? SDL_SYSTEM_CURSOR_TEXT
-                                                        : SDL_SYSTEM_CURSOR_DEFAULT);
+                         d->hoverLink || d->hoverInlineLink != iInvalidPos || isClickablePre
+                             ? SDL_SYSTEM_CURSOR_POINTER
+                         : selectableRun ? SDL_SYSTEM_CURSOR_TEXT
+                                         : SDL_SYSTEM_CURSOR_DEFAULT);
         if (d->hoverLink &&
             linkFlags_GmDocument(d->doc, d->hoverLink->linkId) & permanent_GmLinkFlag) {
             setCursor_Window(get_Window(), SDL_SYSTEM_CURSOR_DEFAULT); /* not dismissable */
@@ -658,6 +757,8 @@ void updateVisible_DocumentView(iDocumentView *d) {
     const int scrollMax = updateScrollMax_DocumentView(d);
     hostAboutToScrollView_DocumentView_(d, scrollMax); /* TODO: A widget may have many views. */
     clear_PtrArray(&d->visibleLinks);
+    clear_Array(&d->visibleInlineLinks);
+    d->visibleInlineLinksGen = inlineLinksGen_GmDocument(d->doc);
     clear_PtrArray(&d->visibleWideRuns);
     clear_PtrArray(&d->visiblePre);
     clear_PtrArray(&d->visibleMedia);
@@ -705,7 +806,10 @@ void documentRunsInvalidated_DocumentView(iDocumentView *d) {
     d->hoverAltPre  = NULL;
     d->hoverLink    = NULL;
     d->hoverKeyLink = NULL;
+    d->hoverInlineLink  = iInvalidPos;
+    d->selectFootnoteId = 0;
     clear_PtrArray(&d->visibleMedia);
+    clear_Array(&d->visibleInlineLinks);
     iZap(d->visibleRuns);
     iZap(d->renderRuns);
 }
@@ -731,6 +835,11 @@ void documentAppended_DocumentView(iDocumentView *d, const iGmRebase *rebase) {
     rebaseRuns_PtrArray_(&d->visiblePre, rebase);
     rebaseRuns_PtrArray_(&d->visibleMedia, rebase);
     rebaseRuns_PtrArray_(&d->visibleWideRuns, rebase);
+    iForEach(Array, v, &d->visibleInlineLinks) {
+        iVisibleInlineLink *vis = v.value;
+        applyRun_GmRebase(rebase, &vis->run);
+        vis->rect.pos.y += rebase->dy;
+    }
     iForEach(PtrSet, r, d->invalidRuns) {
         applyRun_GmRebase(rebase, (const iGmRun **) r.value); /* order is unchanged */
     }
@@ -963,6 +1072,16 @@ iRangecc sourceLoc_DocumentView(const iDocumentView *d, iInt2 pos) {
     return findLoc_GmDocument(d->doc, documentPos_DocumentView_(d, pos));
 }
 
+iRangecc selectionLoc_DocumentView(const iDocumentView *d, iInt2 pos) {
+    return findLocInFootnote_GmDocument(d->doc, documentPos_DocumentView_(d, pos),
+                                        d->selectFootnoteId);
+}
+
+uint16_t footnoteAt_DocumentView(const iDocumentView *d, iInt2 pos) {
+    const iGmRun *run = findRun_GmDocument(d->doc, documentPos_DocumentView_(d, pos));
+    return run ? footnoteId_GmRun(run) : 0;
+}
+
 iDeclareType(MiddleRunParams)
 
 struct Impl_MiddleRunParams {
@@ -1065,7 +1184,8 @@ static iBool isSourceRun_DocumentView_(const iDocumentView *d, const iGmRun *run
     const iGmRunRange runs = runRange_GmDocument(d->doc);
     const iString    *src  = source_GmDocument(d->doc);
     return run && run >= runs.start && run < runs.end && ~run->flags & decoration_GmRunFlag &&
-           run->text.start >= constBegin_String(src) && run->text.start < constEnd_String(src);
+           !footnoteId_GmRun(run) && run->text.start >= constBegin_String(src) &&
+           run->text.start < constEnd_String(src);
 }
 
 iDeclareType(VisibleSourceRun)

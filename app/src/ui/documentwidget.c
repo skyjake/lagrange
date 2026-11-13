@@ -1161,7 +1161,7 @@ static iBool updateFromHistory_DocumentWidget_(iDocumentWidget *d, iBool useCach
 
 static void continueMarkingSelection_DocumentWidget_(iDocumentWidget *d) {
     iWidget *w = as_Widget(d);
-    iRangecc loc = sourceLoc_DocumentView(d->view, pos_Click(&d->click));
+    iRangecc loc = selectionLoc_DocumentView(d->view, pos_Click(&d->click));
     if (d->selectMark.start == NULL) {
         d->selectMark = loc;
     }
@@ -1172,7 +1172,7 @@ static void continueMarkingSelection_DocumentWidget_(iDocumentWidget *d) {
                               movingSelectMarkEnd_DocumentWidgetFlag))) {
                 const iRangecc mark    = selectionMark_DocumentWidget(d);
                 const char *   midMark = mark.start + size_Range(&mark) / 2;
-                const iRangecc loc     = sourceLoc_DocumentView(d->view, pos_Click(&d->click));
+                const iRangecc loc     = selectionLoc_DocumentView(d->view, pos_Click(&d->click));
                 const iBool    isCloserToStart = d->selectMark.start > d->selectMark.end ?
                                                   (loc.start > midMark) : (loc.start < midMark);
                 iChangeFlags(d->flags, movingSelectMarkStart_DocumentWidgetFlag, isCloserToStart);
@@ -1292,6 +1292,19 @@ static void togglePreFold_DocumentWidget_(iDocumentWidget *d, uint16_t preId) {
     d->selectMark        = iNullRange;
     foldPre_GmDocument(d->view->doc, preId);
     redoLayout_GmDocument(d->view->doc);
+    clampScroll_DocumentView(d->view);
+    updateVisible_DocumentView(d->view);
+    updateHover_DocumentView(d->view, mouseCoord_Window(get_Window(), 0));
+    invalidate_DocumentWidget(d);
+    refresh_Widget(as_Widget(d));
+}
+
+static void toggleFootnote_DocumentWidget_(iDocumentWidget *d, size_t inlineLink) {
+    if (!toggleFootnote_GmDocument(d->view->doc, inlineLink)) {
+        return;
+    }
+    redoLayout_GmDocument(d->view->doc);
+    documentRunsInvalidated_DocumentWidget(d);
     clampScroll_DocumentView(d->view);
     updateVisible_DocumentView(d->view);
     updateHover_DocumentView(d->view, mouseCoord_Window(get_Window(), 0));
@@ -1648,7 +1661,8 @@ static iBool handleCommand_DocumentWidget_(iDocumentWidget *d, const char *cmd) 
                         selectWords_DocumentWidgetFlag; /* finger-based selection is imprecise */
             d->flags &= ~selectLines_DocumentWidgetFlag;
             setFadeEnabled_ScrollWidget(d->scroll, iFalse);
-            d->selectMark = sourceLoc_DocumentView(d->view, d->contextPos);
+            d->view->selectFootnoteId = footnoteAt_DocumentView(d->view, d->contextPos);
+            d->selectMark = selectionLoc_DocumentView(d->view, d->contextPos);
             extendRange_Rangecc(&d->selectMark, range_String(source_GmDocument(d->view->doc)),
                                 word_RangeExtension | bothStartAndEnd_RangeExtension);
             d->initialSelectMark = d->selectMark;
@@ -2395,7 +2409,8 @@ static void beginMarkingSelection_DocumentWidget_(iDocumentWidget *d, iInt2 pos)
     /* Selections don't support horizontal scrolling. */
     invalidateAndResetWideRunsWithNonzeroOffset_DocumentView(d->view);
     iChangeFlags(d->flags, selecting_DocumentWidgetFlag, iTrue);
-    d->initialSelectMark = d->selectMark = sourceLoc_DocumentView(d->view, pos);
+    d->view->selectFootnoteId = footnoteAt_DocumentView(d->view, pos);
+    d->initialSelectMark = d->selectMark = selectionLoc_DocumentView(d->view, pos);
     refresh_Widget(as_Widget(d));
 }
 
@@ -3060,6 +3075,10 @@ static iBool processEvent_DocumentWidget_(iDocumentWidget *d, const SDL_Event *e
                         return iTrue;
                     }
                 }
+                if (view->hoverInlineLink != iInvalidPos) {
+                    toggleFootnote_DocumentWidget_(d, view->hoverInlineLink);
+                    return iTrue;
+                }
                 /* When paginated, clicks only unfold to avoid accidental folding. */
                 if (view->hoverPre &&
                     (!isPaged_DocumentView(view) ||
@@ -3421,12 +3440,13 @@ static void draw_DocumentWidget_(const iDocumentWidget *d) {
         const int pad = 0; /*gap_UI;*/
         update_LinkInfo(d->linkInfo,
                         d,
-                        d->view->hoverLink ? d->view->hoverLink->linkId : 0,
+                        hoverLinkId_DocumentView(d->view),
                         width_Rect(bounds) - 2 * pad);
         const iInt2 infoSize = size_LinkInfo(d->linkInfo);
         iInt2 infoPos = add_I2(bottomLeft_Rect(bounds), init_I2(pad, -infoSize.y - pad));
-        if (d->view->hoverLink) {
-            const iRect runRect = runRect_DocumentView(d->view, d->view->hoverLink);
+        const iGmRun *hoverRun = hoverRun_DocumentView(d->view);
+        if (hoverRun) {
+            const iRect runRect = runRect_DocumentView(d->view, hoverRun);
             d->linkInfo->isAltPos =
                 (bottom_Rect(runRect) >= infoPos.y - lineHeight_Text(paragraph_FontId));
         }

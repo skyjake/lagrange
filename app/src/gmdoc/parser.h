@@ -31,6 +31,7 @@ void    invalidateParse_GmDocument_     (iGmDocument *); /* parsed again before 
 void    ensureParsed_GmDocument_        (iGmDocument *); /* all of the source */
 void    parseUntil_GmDocument_          (iGmDocument *, const char *pos); /* lines starting before */
 void    parsePre_GmDocument_            (iGmDocument *, uint16_t preId); /* through the end of block */
+iBool   resolveInlineLink_GmDocument_   (iGmDocument *, size_t index); /* parses ahead to the footnote */
 
 iBool   isPreOpen_GmDocument_           (const iGmDocument *, uint16_t preId); /* end not received */
 size_t  preBefore_GmDocument_           (const iGmDocument *, const char *pos);

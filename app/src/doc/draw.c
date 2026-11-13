@@ -155,16 +155,6 @@ static iRect drawnBounds_(const iGmRun *run) {
     return rect;
 }
 
-static int measureAdvanceToLoc_(const iGmRun *run, const char *end) {
-    iWrapText wt = { .text     = run->text,
-                     .mode     = anyCharacter_WrapTextMode,
-                     .maxWidth = isJustified_GmRun(run) ? iAbsi(drawBoundWidth_GmRun(run)) : 0,
-                     .justify  = isJustified_GmRun(run),
-                     .hitChar  = end };
-    measure_WrapText(&wt, run->font);
-    return wt.hitAdvance_out.x;
-}
-
 static int linkNumberFont_DrawContext_(const iDrawContext *d) {
     const enum iFontSize fontSize = size_FontId(font_GmDocument(d->view->doc, link_GmLineType));
     return FONT_ID(default_FontId,
@@ -211,7 +201,7 @@ static void fillRange_DrawContext_(iDrawContext *d, const iGmRun *run, const iMa
                       contains_Range(&mark, run->text.start))) {
         int x = 0;
         if (!*isInside) {
-            x = measureAdvanceToLoc_(run, iMax(run->text.start, mark.start));
+            x = advanceToLoc_GmRun(run, iMax(run->text.start, mark.start));
         }
         const int boundWidth = iAbsi(drawBoundWidth_GmRun(run));
         int w = boundWidth - x;
@@ -219,8 +209,8 @@ static void fillRange_DrawContext_(iDrawContext *d, const iGmRun *run, const iMa
             iRangecc mk =
                 !*isInside ? mark : (iRangecc){ run->text.start, iMax(run->text.start, mark.end) };
             mk.start  = iMax(mk.start, run->text.start);
-            int x1    = measureAdvanceToLoc_(run, mk.start);
-            w         = measureAdvanceToLoc_(run, mk.end) - x1;
+            int x1    = advanceToLoc_GmRun(run, mk.start);
+            w         = advanceToLoc_GmRun(run, mk.end) - x1;
             *isInside = iFalse;
         }
         else {
@@ -255,10 +245,68 @@ static void fillRange_DrawContext_(iDrawContext *d, const iGmRun *run, const iMa
 }
 
 static void drawMark_DrawContext_(void *context, const iGmRun *run) {
+    /* A selection is either in the main text or inside one footnote block. */
     iDrawContext *d = context;
     if (!isMedia_GmRun(run)) {
-        fillRange_DrawContext_(d, run, &d->foundMarkStyle, *d->view->foundMark, &d->inFoundMark);
-        fillRange_DrawContext_(d, run, &d->selectMarkStyle, *d->view->selectMark, &d->inSelectMark);
+        const uint16_t footnoteId = footnoteId_GmRun(run);
+        if (!footnoteId) {
+            fillRange_DrawContext_(d, run, &d->foundMarkStyle, *d->view->foundMark, &d->inFoundMark);
+        }
+        if (footnoteId == d->view->selectFootnoteId) {
+            iBool isInside = iFalse; /* block runs are not in source order */
+            fillRange_DrawContext_(d, run, &d->selectMarkStyle, *d->view->selectMark,
+                                   footnoteId ? &isInside : &d->inSelectMark);
+        }
+    }
+}
+
+static void drawFootnoteFrame_DrawContext_(iDrawContext *d, const iGmRun *run) {
+    /* The frame extends to the edges of the view or the column. */
+    iRect rect = moved_Rect(run->visBounds, d->viewPos);
+    if (isPaged_DocumentView(d->view)) {
+        const int canvasWidth = metrics_GmDocument(d->view->doc)->canvasWidth;
+        rect.pos.x -= (canvasWidth - width_Rect(run->visBounds)) / 2;
+        rect.size.x = canvasWidth;
+    }
+    else {
+        rect.pos.x  = 0;
+        rect.size.x = d->widgetFullWidth;
+    }
+    fillRect_Paint(&d->paint, rect, tmBackgroundAltText_ColorId);
+    drawHLine_Paint(&d->paint, topLeft_Rect(rect), width_Rect(rect), tmFrameAltText_ColorId);
+    drawHLine_Paint(&d->paint, addY_I2(bottomLeft_Rect(rect), -1), width_Rect(rect),
+                    tmFrameAltText_ColorId);
+}
+
+static void drawInlineLinks_DrawContext_(iDrawContext *d, const iGmRun *run, iInt2 visPos,
+                                         iBool isOverText) {
+    /* Open references have a highlighted background, and hovered ones the link color. */
+    const iDocumentView *view = d->view;
+    iConstForEach(Array, i, &view->visibleInlineLinks) {
+        const iVisibleInlineLink *vis = i.value;
+        if (vis->run != run) {
+            continue;
+        }
+        const iRect rect = { addX_I2(visPos, left_Rect(vis->rect) - left_Rect(run->visBounds)),
+                             vis->rect.size };
+        if (!isOverText) {
+            if (vis->isOpen) {
+                drawRoundRect_Paint(&d->paint, adjusted_Rect(rect, init_I2(-gap_Text / 2, 0),
+                                                             init_I2(gap_Text / 2, 0)),
+                                    all_RoundCorner, 1, tmBackgroundOpenLink_ColorId,
+                                    none_ColorId, none_ColorId);
+            }
+        }
+        else if (vis->inlineLink == view->hoverInlineLink) {
+            iRangecc text = inlineLinkRange_GmDocument(view->doc, vis->inlineLink);
+            text.start = iMax(text.start, run->text.start);
+            text.end   = iMin(text.end, run->text.end);
+            fillRect_Paint(&d->paint, rect,
+                           vis->isOpen ? tmBackgroundOpenLink_ColorId : tmBackground_ColorId);
+            drawRange_Text(run->font, topLeft_Rect(rect),
+                           linkColor_GmDocument(view->doc, vis->linkId, textHover_GmLinkPart),
+                           text);
+        }
     }
 }
 
@@ -297,6 +345,10 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
         /* Media UIs are drawn afterwards as a dynamic overlay. */
         return;
     }
+    if (footnoteId_GmRun(run) && run->flags & decoration_GmRunFlag) {
+        drawFootnoteFrame_DrawContext_(d, run);
+        return;
+    }
     enum iColorId      fg        = run->color;
     const iGmDocument *doc       = d->view->doc;
     const int          linkFlags = linkFlags_GmDocument(doc, run->linkId);
@@ -318,7 +370,8 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
         /* While this is consistent, it's a bit excessive to indicate that an inlined image
            is open: the image itself is the indication. */
         const iBool isInlineImageCaption = iFalse;
-        if (run->linkId && (linkFlags & isOpen_GmLinkFlag || isInlineImageCaption || isMobileHover)) {
+        if (run->linkId && !footnoteId_GmRun(run) &&
+            (linkFlags & isOpen_GmLinkFlag || isInlineImageCaption || isMobileHover)) {
             const int pad = gap_Text;
             int       bg  = tmBackgroundOpenLink_ColorId;
             int       corners = all_RoundCorner;
@@ -397,7 +450,9 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
                times, e.g., at the buffer boundary, and there are slightly overlapping characters
                in monospace blocks. Clearing the background here ensures a cleaner visual
                appearance since only one glyph is visible at any given point. */
-            fillRect_Paint(&d->paint, visRect, tmBackground_ColorId);
+            fillRect_Paint(&d->paint, visRect,
+                           footnoteId_GmRun(run) ? tmBackgroundAltText_ColorId
+                                                 : tmBackground_ColorId);
             if (run->linkId && run->flags & decoration_GmRunFlag &&
                 run->flags & startOfLine_GmRunFlag && ~run->flags & caption_GmRunFlag) {
                 /* Erase any previously drawn link number. */
@@ -482,6 +537,7 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
                 drawHLine_Paint(&d->paint, visPos, width_Rect(run->visBounds), tmQuoteIcon_ColorId);
             }
         }
+        drawInlineLinks_DrawContext_(d, run, visPos, iFalse);
         /* Base attributes. */ {
             int f, c;
             runBaseAttributes_GmDocument(doc, run, &f, &c);
@@ -533,6 +589,7 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
             drawRange_Text(
                 run->font, addX_I2(visPos, drawBoundWidth_GmRun(run)), fg, range_CStr("-"));
         }
+        drawInlineLinks_DrawContext_(d, run, visPos, iTrue);
         setBaseAttributes_Text(-1, -1);
     }
     /* Presentation of links. */

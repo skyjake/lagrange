@@ -30,20 +30,33 @@ iDeclareType(PendingLink)
 struct Impl_PendingLink {
     iString *url;
     iString *title;
+    int      number;
 };
 
-static void addPendingLink_(void *context, const iRegExpMatch *m) {
-    pushBack_Array(context, &(iPendingLink){
-        .url   = captured_RegExpMatch(m, 2),
-        .title = captured_RegExpMatch(m, 1)
-    });
-}
-
-static void addPendingNamedLink_(void *context, const iRegExpMatch *m) {
-    pushBack_Array(context, &(iPendingLink){
-        .url   = newFormat_String("[]%s", cstr_Rangecc(capturedRange_RegExpMatch(m, 2))),
-        .title = captured_RegExpMatch(m, 1)
-    });
+static void replaceInlineLinks_(iString *line, const iRegExp *pattern, iBool isNamed,
+                                iArray *pendingLinks, int *count) {
+    /* Inline links become `[n]` references to the link lines that follow. */
+    iRegExpMatch m;
+    iString      result;
+    const char  *pos = constBegin_String(line);
+    init_RegExpMatch(&m);
+    init_String(&result);
+    while (matchString_RegExp(pattern, line, &m)) {
+        appendRange_String(&result, (iRangecc){ pos, begin_RegExpMatch(&m) });
+        appendRange_String(&result, capturedRange_RegExpMatch(&m, 1));
+        appendFormat_String(&result, "[%d]", ++*count);
+        pushBack_Array(pendingLinks, &(iPendingLink){
+            .url    = isNamed ? newFormat_String("[]%s",
+                                                 cstr_Rangecc(capturedRange_RegExpMatch(&m, 2)))
+                              : captured_RegExpMatch(&m, 2),
+            .title  = captured_RegExpMatch(&m, 1),
+            .number = *count
+        });
+        pos = end_RegExpMatch(&m);
+    }
+    appendRange_String(&result, (iRangecc){ pos, constEnd_String(line) });
+    set_String(line, &result);
+    deinit_String(&result);
 }
 
 static void flushPendingLinks_(iArray *links, const iString *source, iString *out) {
@@ -65,7 +78,7 @@ static void flushPendingLinks_(iArray *links, const iString *source, iString *ou
                 }
             }
         }
-        appendFormat_String(out, "\n=> %s %s", url, cstr_String(pending->title));
+        appendFormat_String(out, "\n=> %s [%d] %s", url, pending->number, cstr_String(pending->title));
         delete_String(pending->url);
         delete_String(pending->title);
     }
@@ -90,6 +103,7 @@ void convertMarkdownToGemtext_GmDocument_(iGmDocument *d) {
         iBool isPre = iFalse;
         iBool isBlock = iFalse;
         iBool isLastEmpty = iFalse;
+        int   numLinks    = 0;
         while (nextSplit_Rangecc(range_String(&d->source), "\n", &line)) {
             if (!isPre && !isBlock) {
                 if (equal_Rangecc(line, "```")) {
@@ -164,8 +178,8 @@ void convertMarkdownToGemtext_GmDocument_(iGmDocument *d) {
                 replaceRegExp_String(&ln, namePattern, "", NULL, 0);
                 replaceRegExp_String(&ln, standaloneLinkPattern, "\n=> \\2 \\1", NULL, NULL);
                 replaceRegExp_String(&ln, imageLinkPattern, "\n=> \\2 \\1\n", NULL, NULL);
-                replaceRegExp_String(&ln, namedLinkPattern, "\\1", addPendingNamedLink_, pendingLinks);
-                replaceRegExp_String(&ln, linkPattern, "\\1", addPendingLink_, pendingLinks);
+                replaceInlineLinks_(&ln, namedLinkPattern, iTrue, pendingLinks, &numLinks);
+                replaceInlineLinks_(&ln, linkPattern, iFalse, pendingLinks, &numLinks);
                 replaceRegExp_String(&ln, iClob(new_RegExp("\\*\\*(.+?)\\*\\*", 0)), "\x1b[1m\\1\x1b[0m", NULL, NULL);
                 replaceRegExp_String(&ln, iClob(new_RegExp("__(.+?)__", 0)), "\x1b[1m\\1\x1b[0m", NULL, NULL);
                 replaceRegExp_String(&ln, iClob(new_RegExp("\\*(.+?)\\*", 0)), "\x1b[3m\\1\x1b[0m", NULL, NULL);
