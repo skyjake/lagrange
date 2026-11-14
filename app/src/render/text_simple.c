@@ -94,12 +94,19 @@ static void setTextAttributes_SimpleRun_(int fontId, enum iRunMode mode) {
 }
 #endif
 
+static iBool hasFill_SimpleRun_(const iEscapeState *style, enum iRunMode mode) {
+    return isTerminal_Platform() && style->bgColor.a && ~mode & permanentColorFlag_RunMode;
+}
+
 static void applyStyle_SimpleRun_(const iEscapeState *style, enum iRunMode mode) {
     if (~mode & permanentColorFlag_RunMode) {
         setColor_SimpleRun_(fgColor_EscapeState(style), mode);
     }
 #if defined (SDL_SEAL_CURSES)
     setTextAttributes_SimpleRun_(fontId_EscapeState(style), mode);
+    const iColor bg = style->bgColor;
+    SDL_SetRenderTextFillColor(
+        current_Text()->render, bg.r, bg.g, bg.b, hasFill_SimpleRun_(style, mode) ? 255 : 0);
 #endif
 }
 
@@ -390,7 +397,8 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
         const iBool useMonoAdvance = monoAdvance > 0; // && !isJapanese_FontId(fontId_Text_(glyph->font));
         const float advance = (useMonoAdvance && glyph->advance > 0 ? monoAdvance : glyph->advance);
         if (!isMeasuring_(mode) &&
-            (ch != 0x20 /* don't bother rendering spaces */ || (isTerminal_Platform() && dst.h == 2))) {
+            (ch != 0x20 /* don't bother rendering spaces */ ||
+             (isTerminal_Platform() && (dst.h == 2 || hasFill_SimpleRun_(&style, mode))))) {
             if (useMonoAdvance && dst.w > advance && glyph->font != d && !isEmoji) {
                 /* Glyphs from a different font may need recentering to look better. */
                 dst.x -= (dst.w - advance) / 2;
