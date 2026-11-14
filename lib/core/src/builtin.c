@@ -163,6 +163,8 @@ enum iUnwrapPattern {
     lowercaseStart_UnwrapPattern,
     noSpaceStart_UnwrapPattern,
     noSpaceEnd_UnwrapPattern,
+    closingStart_UnwrapPattern,
+    openingEnd_UnwrapPattern,
     /* Used for parsing. */
     prefix_UnwrapPattern,
     firstWord_UnwrapPattern,
@@ -181,6 +183,8 @@ static const char *patterns_Unwrap_[max_UnwrapPattern] = {
     [lowercaseStart_UnwrapPattern] = "^\\p{Ll}",
     [noSpaceStart_UnwrapPattern]   = "^" cjk_Unwrap_,
     [noSpaceEnd_UnwrapPattern]     = "(" cjk_Unwrap_ "|[\\p{L}\\p{N}]-)$", /* or hyphenated word */
+    [closingStart_UnwrapPattern]   = "^[\\p{Pe}\\p{Pf},.;:!?\\x{3001}\\x{3002}]",
+    [openingEnd_UnwrapPattern]     = "[\\p{Ps}\\p{Pi}]$",
     [prefix_UnwrapPattern]         = "^\\s*((?:>\\s*)*)((?:[-+*\\x{2022}\\x{2013}]|\\d{1,3}[.)])"
                                      "\\s|)\\s*", /* quotes and list markers */
     [firstWord_UnwrapPattern]      = "^(" cjk_Unwrap_ "|\\S+)",
@@ -204,7 +208,11 @@ struct Impl_UnwrapLine {
     int      firstWord; /* columns */
     int      depth;     /* quote nesting */
     iBool    isItem;    /* begins with a list marker */
+    iBool    isLink;
+    iBool    isBlank;
     int      matches;   /* bit per iUnwrapPattern */
+    iRangei  leadRefs;  /* footnote indices before content */
+    iRangei  tailRefs;  /* footnote indices after content */
 };
 
 static int columns_Unwrap_(iRangecc text) {
@@ -237,12 +245,17 @@ static void parse_UnwrapLine_(iUnwrapLine *d, iRangecc line, iBool *isPreformat,
         *isPreformat = !*isPreformat;
         return;
     }
-    if (*isPreformat || startsWith_Rangecc(line, "=>") || startsWith_Rangecc(line, "=:") ||
-        startsWith_Rangecc(line, "#") || !isUtf8_Rangecc(line)) {
+    if (*isPreformat) {
+        return;
+    }
+    d->isLink = startsWith_Rangecc(line, "=>");
+    if (d->isLink || startsWith_Rangecc(line, "=:") || startsWith_Rangecc(line, "#") ||
+        !isUtf8_Rangecc(line)) {
         return;
     }
     iRangecc content = line;
     trimEnd_Rangecc(&content);
+    d->isBlank = isEmpty_Range(&content);
     iRegExpMatch m;
     init_RegExpMatch(&m);
     matchRange_RegExp(rx[prefix_UnwrapPattern], content, &m);
@@ -271,9 +284,93 @@ static void parse_UnwrapLine_(iUnwrapLine *d, iRangecc line, iBool *isPreformat,
     d->firstWord = columns_Unwrap_(capturedRange_RegExpMatch(&m, 0));
 }
 
-static iBool continuesRun_UnwrapLine_(const iUnwrapLine *first, const iUnwrapLine *d) {
+iDeclareType(UnwrapFootnote)
+
+struct Impl_UnwrapFootnote {
+    iRangecc url;
+    iRangecc label;
+    int      num;
+};
+
+static iUnwrapFootnote parseLink_UnwrapFootnote_(iRangecc line) {
+    iUnwrapFootnote note;
+    line.start += 2; /* "=>" */
+    trim_Rangecc(&line);
+    note.url = line;
+    for (note.url.end = note.url.start; note.url.end < line.end && !isSpace_Char(*note.url.end);
+         note.url.end++) {}
+    note.label = (iRangecc){ note.url.end, line.end };
+    trimStart_Rangecc(&note.label);
+    note.num = 0;
+    return note;
+}
+
+static int existingNumber_UnwrapFootnote_(const iUnwrapFootnote *d) {
+    /* Label begins with "[n]". Longer numbers are probably not footnotes (e.g., years). */
+    const char *pos = d->label.start;
+    if (pos == d->label.end || *pos++ != '[') {
+        return 0;
+    }
+    int num = 0;
+    for (; pos < d->label.end && pos - d->label.start <= 3 && *pos >= '0' && *pos <= '9'; pos++) {
+        num = num * 10 + (*pos - '0');
+    }
+    return pos < d->label.end && *pos == ']' ? num : 0;
+}
+
+static iBool isText_UnwrapLine_(const iUnwrapLine *d) {
+    return d && d->type != verbatim_UnwrapLineType;
+}
+
+static iBool isBlank_UnwrapLine_(const iUnwrapLine *d) {
+    return !d || d->isBlank; /* document start/end counts as blank */
+}
+
+static size_t extractFootnotes_UnwrapLine_(iUnwrapLine *line, size_t numLines, iArray *notes) {
+    /* Links next to text lines are moved to the end of the document. One side may be blank. */
+    int lastNum = 0;
+    for (size_t i = 0; i < numLines; i++) {
+        if (line[i].isLink) {
+            const iUnwrapFootnote link = parseLink_UnwrapFootnote_(line[i].line);
+            lastNum = iMax(lastNum, existingNumber_UnwrapFootnote_(&link));
+        }
+    }
+    size_t num = 0;
+    for (size_t i = 0; i < numLines;) {
+        const iUnwrapLine *prev = (num > 0 ? &line[num - 1] : NULL);
+        if (line[i].isLink && (isText_UnwrapLine_(prev) || isBlank_UnwrapLine_(prev))) {
+            size_t end = i + 1;
+            while (end < numLines && line[end].isLink) {
+                end++;
+            }
+            iUnwrapLine *next = (end < numLines ? &line[end] : NULL);
+            if ((isText_UnwrapLine_(next) || isBlank_UnwrapLine_(next)) &&
+                (isText_UnwrapLine_(prev) || isText_UnwrapLine_(next))) {
+                const iRangei refs = { (int) size_Array(notes), (int) (size_Array(notes) + end - i) };
+                if (isText_UnwrapLine_(prev)) {
+                    line[num - 1].tailRefs = refs;
+                }
+                else {
+                    next->leadRefs = refs;
+                }
+                for (; i < end; i++) {
+                    iUnwrapFootnote note = parseLink_UnwrapFootnote_(line[i].line);
+                    note.num = ++lastNum;
+                    pushBack_Array(notes, &note);
+                }
+                continue;
+            }
+        }
+        line[num++] = line[i++];
+    }
+    return num;
+}
+
+static iBool continuesRun_UnwrapLine_(const iUnwrapLine *first, const iUnwrapLine *prev,
+                                      const iUnwrapLine *d) {
     if (first->type == listItem_UnwrapLineType) {
-        return d->type == text_UnwrapLineType && d->indent > 0;
+        return d->type == text_UnwrapLineType &&
+               (d->indent > 0 || !isEmpty_Range(&prev->tailRefs));
     }
     return first->type != verbatim_UnwrapLineType && d->type == first->type &&
            d->depth == first->depth;
@@ -281,7 +378,7 @@ static iBool continuesRun_UnwrapLine_(const iUnwrapLine *first, const iUnwrapLin
 
 static size_t runEnd_UnwrapLine_(const iUnwrapLine *line, size_t start, size_t numLines) {
     size_t end = start + 1;
-    while (end < numLines && continuesRun_UnwrapLine_(&line[start], &line[end])) {
+    while (end < numLines && continuesRun_UnwrapLine_(&line[start], &line[end - 1], &line[end])) {
         end++;
     }
     return end;
@@ -347,6 +444,9 @@ static iBool isHangingIndent_UnwrapLine_(const iUnwrapLine *d, int indent) {
 
 static iBool isSoftBreak_UnwrapLine_(const iUnwrapLine *prev, const iUnwrapLine *d,
                                      const iUnwrapLine *next, int wrapWidth) {
+    if (!isEmpty_Range(&d->tailRefs)) {
+        return iTrue; /* text was interrupted by a link */
+    }
     if (!isProse_UnwrapLine_(d) || !isProse_UnwrapLine_(next) || next->isItem) {
         return iFalse;
     }
@@ -367,6 +467,49 @@ static iBool isSoftBreak_UnwrapLine_(const iUnwrapLine *prev, const iUnwrapLine 
            (d->width >= wrapWidth * 4 / 5 || d->width + 1 + next->firstWord > wrapWidth);
 }
 
+static void appendRef_UnwrapFootnote_(const iUnwrapFootnote *d, iBlock *output) {
+    if (!isEmpty_Range(&d->label)) {
+        appendData_Block(output, d->label.start, size_Range(&d->label));
+        appendCStr_Block(output, " ");
+    }
+    appendCStr_Block(output, format_CStr("[%d]", d->num));
+}
+
+static void appendContent_UnwrapLine_(const iUnwrapLine *d, iBool isJoined, const iArray *notes,
+                                      iBlock *output) {
+    if (!isJoined) {
+        appendData_Block(output, d->line.start, d->content.start - d->line.start);
+    }
+    for (int i = d->leadRefs.start; i < d->leadRefs.end; i++) {
+        appendRef_UnwrapFootnote_(constAt_Array(notes, i), output);
+        appendCStr_Block(output, " ");
+    }
+    appendData_Block(output, d->content.start, size_Range(&d->content));
+    for (int i = d->tailRefs.start; i < d->tailRefs.end; i++) {
+        if (i > d->tailRefs.start || !has_UnwrapLine_(d, openingEnd_UnwrapPattern)) {
+            appendCStr_Block(output, " ");
+        }
+        appendRef_UnwrapFootnote_(constAt_Array(notes, i), output);
+    }
+}
+
+static void appendFootnotes_Unwrap_(const iArray *notes, iBlock *output) {
+    if (!endsWith_Rangecc(range_Block(output), "\n\n")) {
+        appendCStr_Block(output, "\n");
+    }
+    iConstForEach(Array, i, notes) {
+        const iUnwrapFootnote *note = i.value;
+        appendCStr_Block(output, "=> ");
+        appendData_Block(output, note->url.start, size_Range(&note->url));
+        appendCStr_Block(output, format_CStr(" [%d]", note->num));
+        if (!isEmpty_Range(&note->label)) {
+            appendCStr_Block(output, " ");
+            appendData_Block(output, note->label.start, size_Range(&note->label));
+        }
+        appendCStr_Block(output, "\n");
+    }
+}
+
 static void appendTail_UnwrapLine_(const iUnwrapLine *d, iBlock *output) {
     /* Unjoined lines keep their trailing whitespace. */
     appendData_Block(output, d->content.end, d->line.end - d->content.end);
@@ -380,15 +523,21 @@ iBlock *unwrapParagraphs_Builtin(const iString *mime, const iBlock *body,
     iForIndices(i, rx) {
         rx[i] = iClob(new_RegExp(patterns_Unwrap_[i], caseSensitive_RegExpOption));
     }
-    const iRangecc src = range_Block(body);
     iArray lines;
+    iArray notes;
     init_Array(&lines, sizeof(iUnwrapLine));
-    iBool    isPreformat = iFalse;
-    iRangecc seg         = iNullRange;
+    init_Array(&notes, sizeof(iUnwrapFootnote));
+    const iRangecc src         = range_Block(body);
+    iBool          isPreformat = iFalse;
+    iRangecc       seg         = iNullRange;
     while (nextSplit_Rangecc(src, "\n", &seg)) {
         iUnwrapLine line;
         parse_UnwrapLine_(&line, seg, &isPreformat, rx);
         pushBack_Array(&lines, &line);
+    }
+    if (startsWithCase_String(mime, "text/gemini")) {
+        resize_Array(&lines, extractFootnotes_UnwrapLine_(data_Array(&lines), size_Array(&lines),
+                                                          &notes));
     }
     iBlock *output = new_Block(0);
     printf_Block(output, "20 %s\r\n", cstr_String(mime));
@@ -406,23 +555,29 @@ iBlock *unwrapParagraphs_Builtin(const iString *mime, const iBlock *body,
             const iUnwrapLine *ln   = &line[j];
             const iUnwrapLine *prev = (j > i + 1 ? ln - 2 : NULL);
             if (j > i && isSoftBreak_UnwrapLine_(prev, ln - 1, ln, wrapWidth)) {
-                const iBool noSpace = has_UnwrapLine_(ln - 1, noSpaceEnd_UnwrapPattern) ||
-                                      has_UnwrapLine_(ln, noSpaceStart_UnwrapPattern);
+                const iBool noSpace =
+                    has_UnwrapLine_(ln, noSpaceStart_UnwrapPattern) ||
+                    (!isEmpty_Range(&(ln - 1)->tailRefs) ? has_UnwrapLine_(ln, closingStart_UnwrapPattern)
+                                       : has_UnwrapLine_(ln - 1, noSpaceEnd_UnwrapPattern));
                 appendCStr_Block(output, noSpace ? "" : " ");
-                appendData_Block(output, ln->content.start, size_Range(&ln->content));
+                appendContent_UnwrapLine_(ln, iTrue, &notes, output);
                 continue;
             }
             if (j > i) {
                 appendTail_UnwrapLine_(ln - 1, output);
             }
-            appendData_Block(output, ln->line.start, ln->content.end - ln->line.start);
+            appendContent_UnwrapLine_(ln, iFalse, &notes, output);
         }
         appendTail_UnwrapLine_(&line[end - 1], output);
         i = end;
     }
+    if (!isEmpty_Array(&notes)) {
+        appendFootnotes_Unwrap_(&notes, output);
+    }
     if (numLines && !endsWith_Rangecc(src, "\n")) {
         popBack_Block(output);
     }
+    deinit_Array(&notes);
     deinit_Array(&lines);
     return output;
 }
