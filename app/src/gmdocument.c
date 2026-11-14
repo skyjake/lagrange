@@ -1603,10 +1603,17 @@ void runBaseAttributes_GmDocument(const iGmDocument *d, const iGmRun *run, int *
 
 iRangecc runEscapeContext_GmDocument(const iGmDocument *d, const iGmRun *run) {
     /* Formatting is reset at the start of each source line, and carries over to its
-       wrapped segments. */
+       wrapped segments. Preformatted blocks are reset only at the start of the block. */
     const iRangecc src = range_String(&d->source);
     if (run->text.start <= src.start || run->text.start > src.end) {
         return iNullRange;
+    }
+    if (preId_GmRun(run) && !isAltText_GmRun(run)) {
+        const iGmPreMeta *meta = preMeta_GmDocument(d, preId_GmRun(run));
+        if (meta && run->text.start >= meta->contents.start &&
+            run->text.start <= meta->contents.end) {
+            return (iRangecc){ meta->contents.start, run->text.start };
+        }
     }
     const char *start = run->text.start;
     while (start > src.start && start[-1] != '\n') {
