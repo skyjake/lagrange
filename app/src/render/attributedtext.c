@@ -22,12 +22,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include "attributedtext.h"
 #include "text.h"
+#include "escape.h"
 
 #if defined (LAGRANGE_ENABLE_FRIBIDI)
 #   include <fribidi.h>
 #endif
-
-#include <the_Foundation/regexp.h>
 
 iDefineTypeConstructionArgs(AttributedText,
                             (iRangecc text, size_t maxLen, iAnyFont *font, int colorId,
@@ -37,17 +36,7 @@ iDefineTypeConstructionArgs(AttributedText,
                             overrideChar)
 
 iColor fgColor_AttributedRun(const iAttributedRun *d) {
-    if (d->fgColor_.a) {
-        /* Ensure legibility if only the foreground color is set. */
-        if (!d->bgColor_.a) {
-            return legibleAnsiFg_Color(d->fgColor_);
-        }
-        return d->fgColor_;
-    }
-    if (d->attrib.fgColorId == none_ColorId) {
-        return (iColor){ 255, 255, 255, 255 };
-    }
-    return get_Color(d->attrib.fgColorId);
+    return fgColor_Escape(d->attrib.fgColorId, d->fgColor_, d->bgColor_);
 }
 
 iColor bgColor_AttributedRun(const iAttributedRun *d) {
@@ -61,14 +50,16 @@ iColor bgColor_AttributedRun(const iAttributedRun *d) {
     return get_Color(d->attrib.bgColorId);
 }
 
-static void setFgColor_AttributedRun_(iAttributedRun *d, int colorId) {
-    d->attrib.fgColorId = colorId;
-    d->fgColor_.a = 0;
-}
-
-static void setBgColor_AttributedRun_(iAttributedRun *d, int colorId) {
-    d->attrib.bgColorId = colorId;
-    d->bgColor_.a = 0;
+static void setStyle_AttributedRun_(iAttributedRun *d, const iEscapeState *esc) {
+    d->attrib.fgColorId = esc->attrib.fgColorId;
+    d->attrib.regular   = esc->attrib.regular;
+    d->attrib.bold      = esc->attrib.bold;
+    d->attrib.light     = esc->attrib.light;
+    d->attrib.italic    = esc->attrib.italic;
+    d->attrib.monospace = esc->attrib.monospace;
+    d->fgColor_         = esc->fgColor;
+    d->bgColor_         = esc->bgColor;
+    d->font             = font_Text(fontId_EscapeState(esc));
 }
 
 /*-----------------------------------------------------------------------------------------------*/
@@ -167,11 +158,18 @@ static void prepare_AttributedText_(iAttributedText *d, int overrideBaseDir, iCh
                      .isBaseRTL = d->isBaseRTL },
         .font    = d->font,
     };
+    iEscapeState style;
+    init_EscapeState(&style,
+                     fontId_Text(d->font),
+                     d->fgColorId,
+                     fontId_Text(d->baseFont),
+                     d->baseFgColorId);
+    setStyle_AttributedRun_(&run, &style);
     const int     *logToSource = constData_Array(&d->logicalToSourceOffset);
     const iChar *  logicalText = constData_Array(&d->logical);
     iBool          isRTL       = d->isBaseRTL;
     int            numNonSpace = 0;
-    iBaseFont *    attribFont  = d->font;
+    iBaseFont *    attribFont  = run.font;
     for (int pos = 0; pos < length; pos++) {
         const iChar ch = logicalText[pos];
 #if defined (LAGRANGE_ENABLE_FRIBIDI)
@@ -192,129 +190,21 @@ static void prepare_AttributedText_(iAttributedText *d, int overrideBaseDir, iCh
         const iBool isNeutral = iTrue;
 #endif
         run.attrib.isRTL = isRTL;
-        if (ch == 0x1b) { /* ANSI escape. */
-            pos++;
-            const char *srcPos = d->source.start + logToSource[pos];
-            /* Do a regexp match in the source text. */
-            iRegExpMatch m;
-            init_RegExpMatch(&m);
-            if (match_RegExp(current_Text()->ansiEscape, srcPos, d->source.end - srcPos, &m)) {
-                finishRun_AttributedText_(d, &run, pos - 1);
-                const int ansi = current_Text()->ansiFlags; /* styling enabled */
-                const char mode = capturedRange_RegExpMatch(&m, 2).start[0];
-                const iRangecc sequence = capturedRange_RegExpMatch(&m, 1);
-                if (ansi && mode == 'm' /* Select Graphic Rendition */) {
-                    for (const char *seqPos = sequence.start; seqPos < sequence.end; ) {
-                        /* One sequence may have multiple codes. */
-                        char *argEnd;
-                        const int arg = strtoul(seqPos, &argEnd, 10);
-                        /* Note: This styling is hardcoded to match `typesetOneLine_RunTypesetter_()`. */
-                        if (arg == 1) {
-                            if (ansi & allowFontStyle_AnsiFlag) {
-                                run.attrib.bold = iTrue;
-                                run.attrib.regular = iFalse;
-                                run.attrib.light = iFalse;
-                                if (d->baseFgColorId == tmParagraph_ColorId) {
-                                    setFgColor_AttributedRun_(&run, tmFirstParagraph_ColorId);
-                                }
-                                attribFont = font_Text(fontWithStyle_Text(fontId_Text(d->baseFont),
-                                                                           bold_FontStyle));
-                            }
-                        }
-                        else if (arg == 2) {
-                            if (ansi & allowFontStyle_AnsiFlag) {
-                                run.attrib.light = iTrue;
-                                run.attrib.regular = iFalse;
-                                run.attrib.bold = iFalse;
-                                attribFont = font_Text(fontWithStyle_Text(fontId_Text(d->baseFont),
-                                                                           light_FontStyle));
-                            }
-                        }
-                        else if (arg == 3) {
-                            if (ansi & allowFontStyle_AnsiFlag) {
-                                run.attrib.italic = iTrue;
-                                attribFont = font_Text(fontWithStyle_Text(fontId_Text(d->baseFont),
-                                                                           italic_FontStyle));
-                            }
-                        }
-                        else if (arg == 10) {
-                            if (ansi & allowFontStyle_AnsiFlag) {
-                                run.attrib.regular = iTrue;
-                                run.attrib.bold = iFalse;
-                                run.attrib.light = iFalse;
-                                run.attrib.italic = iFalse;
-                                attribFont = font_Text(fontWithStyle_Text(fontId_Text(d->baseFont),
-                                                                           regular_FontStyle));
-                            }
-                        }
-                        else if (arg == 11) {
-                            if (ansi & allowFontStyle_AnsiFlag) {
-                                run.attrib.monospace = iTrue;
-                                setFgColor_AttributedRun_(&run, tmPreformatted_ColorId);
-                                attribFont = font_Text(fontWithFamily_Text(fontId_Text(d->baseFont),
-                                                                            monospace_FontId));
-                            }
-                        }
-                        else if (arg == 0) {
-                            run.attrib.regular = iFalse;
-                            run.attrib.bold = iFalse;
-                            run.attrib.light = iFalse;
-                            run.attrib.italic = iFalse;
-                            run.attrib.monospace = iFalse;
-                            attribFont = run.font = d->baseFont;
-                            setFgColor_AttributedRun_(&run,
-                                                      d->baseFgColorId != none_ColorId
-                                                          ? d->baseFgColorId
-                                                          : d->fgColorId);
-                            setBgColor_AttributedRun_(&run, none_ColorId);
-                        }
-                        else {
-                            const char *end;
-                            ansiColors_Color((iRangecc){ seqPos, sequence.end },
-                                             d->baseFgColorId,
-                                             none_ColorId,
-                                             run.attrib.bold != 0,
-                                             ansi & allowFg_AnsiFlag ? &run.fgColor_ : NULL,
-                                             ansi & allowBg_AnsiFlag ? &run.bgColor_ : NULL,
-                                             &end);
-                            argEnd = (char *) end;
-                        }
-                        seqPos = argEnd;
-                        if (seqPos < sequence.end) {
-                            if (*seqPos == ';') {
-                                seqPos++;
-                            }
-                            else break; /* malformed or didn't understand */
-                        }
-                    }
+        if (ch == 0x1b || ch == '\v') {
+            iEscape esc;
+            if (parse_Escape(&esc, d->source.start + logToSource[pos], d->source.end)) {
+                finishRun_AttributedText_(d, &run, pos);
+                apply_EscapeState(&style, &esc);
+                setStyle_AttributedRun_(&run, &style);
+                attribFont = run.font;
+                /* Skip the rest of the sequence; the loop increments `pos`. */
+                const int escEnd = esc.range.end - d->source.start;
+                while (pos + 1 < length && logToSource[pos + 1] < escEnd) {
+                    pos++;
                 }
-                pos += length_Rangecc(capturedRange_RegExpMatch(&m, 0));
-//                iAssert(logToSource[pos] == end_RegExpMatch(&m) - d->source.start);
-                /* The run continues after the escape sequence. */
-                run.logical.start = pos--; /* loop increments `pos` */
+                run.logical.start = pos + 1;
                 continue;
             }
-        }
-        if (ch == '\v') {
-            finishRun_AttributedText_(d, &run, pos);
-            /* An internal color escape. */
-            const int escLen = pos + 1 < length && logicalText[pos + 1] == '\v' ? 2 : 1;
-            if (pos + escLen >= length) {
-                run.logical.start = length; /* truncated */
-                break;
-            }
-            iChar esc = logicalText[++pos];
-            int colorNum = none_ColorId; /* default color */
-            if (esc == '\v') { /* Extended range. */
-                esc = logicalText[++pos] + asciiExtended_ColorEscape;
-                colorNum = esc - asciiBase_ColorEscape;
-            }
-            else if (esc != 0x24) { /* ASCII Cancel */
-                colorNum = esc - asciiBase_ColorEscape;
-            }
-            run.logical.start = pos + 1;
-            setFgColor_AttributedRun_(&run, colorNum >= 0 ? colorNum : d->fgColorId);
-            continue;
         }
         if (ch == '\n') {
             finishRun_AttributedText_(d, &run, pos);

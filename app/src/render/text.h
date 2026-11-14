@@ -29,8 +29,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include "font.h"
 
-iDeclareType(RegExp)
-
 #define emojiVariationSelector_Char     ((iChar) 0xfe0f)
 
 extern int gap_Text; /* affected by content font size */
@@ -42,15 +40,13 @@ struct Impl_Text {
     SDL_Renderer *render;
     float         contentFontSize;
     int           gap;          /* gap_Text for these fonts */
-    iRegExp      *ansiEscape;
     int           ansiFlags;
     int           baseFontId; /* base attributes (for restoring via escapes) */
     int           baseFgColorId;
+    iString       escapeContext; /* escapes carried over from preceding text */
     iBool         needRefresh;
     iBool         disableColorEmoji; /* set by widgets to suppress color Emoji temporarily */
 };
-
-iRegExp *makeAnsiEscapePattern_Text(iBool includeEscChar);
 
 iText * new_Text                (SDL_Renderer *render, float documentFontSizeFactor);
 void    delete_Text             (iText *);
@@ -73,6 +69,7 @@ iLocalDef void resetFonts_Text(iText *d) {
 void    setOpacity_Text         (float opacity);
 void    setBaseAttributes_Text  (int fontId, int fgColorId); /* current "normal" text attributes */
 void    setAnsiFlags_Text       (int ansiFlags);
+void    setEscapeContext_Text   (iRangecc precedingText); /* its escapes apply to drawn text */
 void    setDisableColorEmoji_Text (iBool disable); /* suppresses color Emoji until set again */
 iBool   isColorEmojiDisabled_Text (void);
 int     ansiFlags_Text          (void);

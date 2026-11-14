@@ -511,6 +511,10 @@ static iAppleTextRun *maybeMakeRun_AppleText_(iAppleText *d, iRangecc text, int 
     const iColor   themeBgColor  = current_Root() ? get_Color(tmBackground_ColorId)
                                                   : (iColor){ 0, 0, 0, 0 }; /* no theme */
     const iText   *tx            = current_Text();
+    const uint32_t contextCrc    = isEmpty_String(&tx->escapeContext)
+                                       ? 0
+                                       : iCrc32(cstr_String(&tx->escapeContext),
+                                                size_String(&tx->escapeContext));
     uint32_t       colorPacked;
     memcpy(&colorPacked, &resolvedColor, 4);
     const uint32_t hash = iCrc32(text.start, rawLen)
@@ -523,7 +527,8 @@ static iAppleTextRun *maybeMakeRun_AppleText_(iAppleText *d, iRangecc text, int 
             r->overrideChar == overrideChar && equal_Color(r->resolvedColor, resolvedColor) && r->rawTextLen == rawLen &&
             (r->colorId & permanent_ColorId) == (colorId & permanent_ColorId) &&
             r->styleFontId == tx->baseFontId && r->styleFgColorId == tx->baseFgColorId &&
-            equal_Color(r->themeBgColor, themeBgColor)) {
+            equal_Color(r->themeBgColor, themeBgColor) && r->escapeContextCrc == contextCrc &&
+            r->ansiFlags == tx->ansiFlags) {
             r->lastUsed = ++d->runCacheSerial;
 #if !defined(NDEBUG)
             d->cacheHits++;
@@ -572,6 +577,8 @@ static iAppleTextRun *maybeMakeRun_AppleText_(iAppleText *d, iRangecc text, int 
         r->styleFontId       = tx->baseFontId;
         r->styleFgColorId    = tx->baseFgColorId;
         r->themeBgColor      = themeBgColor;
+        r->escapeContextCrc  = contextCrc;
+        r->ansiFlags         = tx->ansiFlags;
         d->runCache[lruSlot] = r;
     }
     return r;

@@ -429,7 +429,7 @@ iRangecc findLocInFootnote_GmDocument(const iGmDocument *d, iInt2 pos, uint16_t 
                    (footnoteId_GmRun(run) || run->flags & decoration_GmRunFlag)) {}
             return run ? (iRangecc){ run->text.end, run->text.end } : iNullRange;
         }
-        return run ? findLoc_GmRun(run, pos) : iNullRange;
+        return run ? findRunLoc_GmDocument(d, run, pos) : iNullRange;
     }
     /* Only the runs of the block. */
     const iGmRun *first = NULL;
@@ -458,7 +458,7 @@ iRangecc findLocInFootnote_GmDocument(const iGmDocument *d, iInt2 pos, uint16_t 
     if (!hit) {
         return (iRangecc){ first->text.start, first->text.start };
     }
-    const iRangecc loc = findLoc_GmRun(hit, pos);
+    const iRangecc loc = findRunLoc_GmDocument(d, hit, pos);
     return loc.start ? loc : (iRangecc){ hit->text.end, hit->text.end };
 }
 

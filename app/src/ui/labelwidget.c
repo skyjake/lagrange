@@ -86,11 +86,13 @@ static iBool drawCenteredLine_LabelWidget_(iWrapText *wt, iRangecc text, iTextAt
                                            int origin, int advance) {
     iUnused(attrib, origin);
     iCenteredLines *lines = wt->context;
+    setEscapeContext_Text((iRangecc){ wt->text.start, text.start });
     drawRange_Text(lines->font,
                    init_I2(left_Rect(lines->rect) + (width_Rect(lines->rect) - advance) / 2,
                            top_Rect(lines->rect)),
                    lines->color,
                    text);
+    setEscapeContext_Text(iNullRange);
     lines->rect.pos.y += lineHeight_Text(lines->font);
     return iTrue;
 }

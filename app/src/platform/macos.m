@@ -25,6 +25,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <lagrange/lang.h>
 #include "color.h"
 #include "render/text.h"
+#include "render/escape.h"
 #include "ui/command.h"
 #include "ui/keys.h"
 #include "ui/widget.h"
@@ -853,9 +854,7 @@ void removeMenuItems_MacOS(int atIndex, int firstItem, int numItems) {
 static NSString *cleanString_(const iString *ansiEscapedText) {
     iString mod;
     initCopy_String(&mod, ansiEscapedText);
-    iRegExp *ansi = makeAnsiEscapePattern_Text(iTrue /* with ESC */);
-    replaceRegExp_String(&mod, ansi, "", NULL, NULL);
-    iRelease(ansi);
+    removeEscapes_String(&mod);
     NSString *clean = [NSString stringWithUTF8String:cstr_String(&mod)];
     deinit_String(&mod);
     return clean;

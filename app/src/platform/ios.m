@@ -29,6 +29,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <lagrange/gmutil.h>
 #include "media/player.h"
 #include "render/text.h"
+#include "render/escape.h"
 #include "ui/command.h"
 #include "ui/keys.h"
 #include "ui/window.h"
@@ -1529,7 +1530,6 @@ API_AVAILABLE(ios(13.0))
 static NSArray<UIMenuElement *> *makeMenuElements_(iWidget *owner, PopupData *superData,
                                                    const iMenuItem *items, size_t n) {
     if (@available(iOS 14.0, *)) {
-        iRegExp *ansi = makeAnsiEscapePattern_Text(iTrue /* with ESC */);
         PopupData *data = superData ? superData : [appState_ findPopupMenu:owner];
         if (!superData) {
             [data clearCommands];
@@ -1604,7 +1604,7 @@ static NSArray<UIMenuElement *> *makeMenuElements_(iWidget *owner, PopupData *su
             int color = removeColorEscapes_String(&label);
             translate_Lang(&label);
             /* TODO: Convert to an attributed string. */
-            replaceRegExp_String(&label, ansi, "", NULL, NULL); /* remove ANSI stylings */
+            removeEscapes_String(&label);
             UIImage *img = nil;
             const char *imgName = systemImageName_Apple(icon);
             if (imgName) {
@@ -1659,7 +1659,6 @@ static NSArray<UIMenuElement *> *makeMenuElements_(iWidget *owner, PopupData *su
             elems = subElems;
         }
         deinit_String(&sepTitle);
-        iRelease(ansi);
         return elems;
     }
     return nil;

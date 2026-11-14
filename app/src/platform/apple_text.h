@@ -57,6 +57,8 @@ struct Impl_AppleTextRun {
     int             styleFontId;  /* base attributes at creation time; part of cache key */
     int             styleFgColorId;
     iColor          themeBgColor; /* affects legibility of ANSI colors; part of cache key */
+    uint32_t        escapeContextCrc; /* escapes from preceding text; part of cache key */
+    int             ansiFlags;    /* enabled escape styling; part of cache key */
     iBool           isBaseRTL;    /* resolved paragraph direction */
     char           *text;         /* clean UTF-8 (escape-stripped); owned */
     size_t          textLen;

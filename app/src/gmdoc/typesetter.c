@@ -30,6 +30,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "app.h"
 #include "defs.h"
 #include "render/text.h"
+#include "render/escape.h"
 #include "ui/metrics.h"
 #include "ui/window.h"
 
@@ -118,28 +119,9 @@ static size_t commit_RunTypesetter_(iRunTypesetter *d, iArray *dest, int *maxWid
 }
 
 static void applyAttributes_RunTypesetter_(iRunTypesetter *d, iTextAttrib attrib) {
-    /* WARNING: This is duplicated in run_Font_(). Make sure they behave identically. */
-    if (attrib.monospace) {
-        d->run.font = fontWithFamily_Text(d->baseFont, monospace_FontId);
-        d->run.color = tmPreformatted_ColorId;
-    }
-    else if (attrib.italic) {
-        d->run.font = fontWithStyle_Text(d->baseFont, italic_FontStyle);
-    }
-    else if (attrib.regular) {
-        d->run.font = fontWithStyle_Text(d->baseFont, regular_FontStyle);
-    }
-    else if (attrib.bold) {
-        d->run.font = fontWithStyle_Text(d->baseFont, bold_FontStyle);
-        d->run.color = tmFirstParagraph_ColorId;
-    }
-    else if (attrib.light) {
-        d->run.font = fontWithStyle_Text(d->baseFont, light_FontStyle);
-    }
-    else {
-        d->run.font  = d->baseFont;
-        d->run.color = d->baseColor;
-    }
+    /* Escapes also determine the color, but that is applied when drawing. */
+    d->run.font  = font_TextAttrib(&attrib, d->baseFont, d->baseFont);
+    d->run.color = d->baseColor;
 }
 
 static iBool typesetOneLine_RunTypesetter_(iWrapText *wrap, iRangecc wrapRange, iTextAttrib attrib,
@@ -263,14 +245,6 @@ static iBool isLineIndentable_(iRangecc line) {
     }
     /* Looks like regular text. */
     return iTrue;
-}
-
-static iRegExp *ansiPattern_(void) {
-    static iRegExp *pattern_;
-    if (!pattern_) {
-        pattern_ = makeAnsiEscapePattern_Text(iTrue /* with ESC */);
-    }
-    return pattern_;
 }
 
 static int verticalPad_Typesetter_(const iTypesetter *d) {
@@ -516,13 +490,12 @@ static void updateTitle_Typesetter_(iTypesetter *d) {
     /* Save the document title (first high-level heading). */
     if (d->type == heading1_GmLineType && isEmpty_String(&d->headingTitle)) {
         setRange_String(&d->headingTitle, d->line);
-        /* Get rid of ANSI escapes. */
-        replaceRegExp_String(&d->headingTitle, ansiPattern_(), "", NULL, NULL);
+        removeEscapes_String(&d->headingTitle);
     }
     else if (d->type != preformatted_GmLineType && d->type != heading1_GmLineType &&
              isEmpty_String(&d->firstContentLine) && size_Range(&d->line) >= 3) {
         setRange_String(&d->firstContentLine, d->line);
-        replaceRegExp_String(&d->firstContentLine, ansiPattern_(), "", NULL, NULL);
+        removeEscapes_String(&d->firstContentLine);
     }
 }
 

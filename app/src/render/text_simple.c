@@ -24,6 +24,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
    text_terminal.c for rendering and measuring text runs. */
 
 #include "text.h"
+#include "escape.h"
 #include "defs.h"
 #include <SDL3/SDL_version.h>
 
@@ -64,6 +65,44 @@ iLocalDef iBool isMeasuring_(enum iRunMode mode) {
     return (mode & modeMask_RunMode) == measure_RunMode;
 }
 
+static void setColor_SimpleRun_(iColor clr, enum iRunMode mode) {
+#if defined (LAGRANGE_ENABLE_STB_TRUETYPE) || defined (LAGRANGE_ENABLE_FREETYPE)
+    SDL_SetTextureColorMod(currentRaster_Text_()->grayscaleCache.texture, clr.r, clr.g, clr.b);
+#endif
+#if defined (SDL_SEAL_CURSES)
+    SDL_SetRenderTextColor(current_Text()->render, clr.r, clr.g, clr.b);
+#endif
+    if (mode & fillBackground_RunMode) {
+        SDL_SetRenderDrawColor(current_Text()->render, clr.r, clr.g, clr.b, 0);
+    }
+}
+
+#if defined (SDL_SEAL_CURSES)
+static void setTextAttributes_SimpleRun_(int fontId, enum iRunMode mode) {
+    const enum iFontStyle style = style_FontId(fontId);
+    int attribs = 0;
+    if (style == bold_FontStyle || style == semiBold_FontStyle) {
+        attribs |= SDL_TEXT_ATTRIBUTE_BOLD;
+    }
+    if (style == italic_FontStyle) {
+        attribs |= SDL_TEXT_ATTRIBUTE_ITALIC;
+    }
+    if (mode & underline_RunMode) {
+        attribs |= SDL_TEXT_ATTRIBUTE_BOLD | SDL_TEXT_ATTRIBUTE_UNDERLINE;
+    }
+    SDL_SetRenderTextAttributes(current_Text()->render, attribs);
+}
+#endif
+
+static void applyStyle_SimpleRun_(const iEscapeState *style, enum iRunMode mode) {
+    if (~mode & permanentColorFlag_RunMode) {
+        setColor_SimpleRun_(fgColor_EscapeState(style), mode);
+    }
+#if defined (SDL_SEAL_CURSES)
+    setTextAttributes_SimpleRun_(fontId_EscapeState(style), mode);
+#endif
+}
+
 static void runSimple_Font_(iFont *d, const iRunArgs *args) {
     /* This function shapes text using a simplified, incomplete algorithm. It works for English
        and other non-complex LTR scripts. Composed glyphs are not supported (must rely on text
@@ -99,6 +138,12 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
     if (isMonospaced) {
         monoAdvance = glyph_Font_(d, 'M')->advance;
     }
+    iEscapeState style;
+    init_EscapeState(&style,
+                     fontId_Text(d),
+                     args->color,
+                     current_Text()->baseFontId,
+                     current_Text()->baseFgColorId);
     /* The default text foreground color. */
     if (mode & draw_RunMode) {
         const iColor clr = get_Color(args->color);
@@ -106,13 +151,8 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
         SDL_SetTextureColorMod(cache, clr.r, clr.g, clr.b);
 #endif
 #if defined (SDL_SEAL_CURSES)
-        const enum iFontStyle style = style_FontId(fontId_Text(d));
         SDL_SetRenderTextColor(render, clr.r, clr.g, clr.b);
-        SDL_SetRenderTextAttributes(
-            render,
-            (style == bold_FontStyle || style == semiBold_FontStyle ? SDL_TEXT_ATTRIBUTE_BOLD : 0) |
-                (style == italic_FontStyle ? SDL_TEXT_ATTRIBUTE_ITALIC : 0) |
-                (mode & underline_RunMode ? SDL_TEXT_ATTRIBUTE_BOLD | SDL_TEXT_ATTRIBUTE_UNDERLINE : 0));
+        setTextAttributes_SimpleRun_(fontId_Text(d), mode);
 #endif
         if (args->mode & fillBackground_RunMode) {
             const iColor initial = get_Color(args->color);
@@ -120,6 +160,9 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
 //#if defined (SDL_SEAL_CURSES)
 //            SDL_SetRenderTextFillColor(render, initial.r, initial.g, initial.b, 255);
 //#endif
+        }
+        if (!isEmpty_String(&current_Text()->escapeContext)) {
+            applyStyle_SimpleRun_(&style, mode);
         }
     }
     /* Text rendering is not very straightforward! Let's dive in... */
@@ -144,32 +187,14 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
             wrap->hitChar_out = currentPos;
             wrap->hitGlyphNormX_out = 0.0f;
         }
-        if (*chPos == 0x1b) { /* ANSI escape. */
-            chPos++;
-            iRegExpMatch m;
-            init_RegExpMatch(&m);
-            if (match_RegExp(current_Text()->ansiEscape, chPos, args->text.end - chPos, &m)) {
-                if (mode & draw_RunMode && ~mode & permanentColorFlag_RunMode) {
-                    /* Change the color. */
-                    iColor clr = get_Color(args->color);
-                    ansiColors_Color(capturedRange_RegExpMatch(&m, 1),
-                                     current_Text()->baseFgColorId,
-                                     none_ColorId,
-                                     iFalse,
-                                     &clr,
-                                     NULL,
-                                     NULL);
-#if defined (LAGRANGE_ENABLE_STB_TRUETYPE) || defined (LAGRANGE_ENABLE_FREETYPE)
-                    SDL_SetTextureColorMod(cache, clr.r, clr.g, clr.b);
-#endif
-#if defined (SDL_SEAL_CURSES)
-                    SDL_SetRenderTextColor(render, clr.r, clr.g, clr.b);
-#endif
-                    if (args->mode & fillBackground_RunMode) {
-                        SDL_SetRenderDrawColor(render, clr.r, clr.g, clr.b, 0);
-                    }
+        if (*chPos == 0x1b || *chPos == '\v') {
+            iEscape esc;
+            if (parse_Escape(&esc, chPos, args->text.end)) {
+                apply_EscapeState(&style, &esc);
+                if (mode & draw_RunMode) {
+                    applyStyle_SimpleRun_(&style, mode);
                 }
-                chPos = end_RegExpMatch(&m);
+                chPos = esc.range.end;
                 continue;
             }
         }
@@ -239,31 +264,6 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
 #endif
                 xpos = orig.x + nextTabStop_Font_(d, xRel);
                 xposExtend = iMax(xposExtend, xpos);
-                prevCh[0] = prevCh[1] = 0;
-                continue;
-            }
-            if (ch == '\v') { /* color change */
-                iChar esc = nextChar_(&chPos, args->text.end);
-                int colorNum = args->color;
-                if (esc == '\v') { /* Extended range. */
-                    esc = nextChar_(&chPos, args->text.end) + asciiExtended_ColorEscape;
-                    colorNum = esc - asciiBase_ColorEscape;
-                }
-                else if (esc != 0x24) { /* ASCII Cancel */
-                    colorNum = esc - asciiBase_ColorEscape;
-                }
-                if (mode & draw_RunMode && ~mode & permanentColorFlag_RunMode) {
-                    const iColor clr = get_Color(colorNum);
-#if defined (LAGRANGE_ENABLE_STB_TRUETYPE) || defined (LAGRANGE_ENABLE_FREETYPE)
-                    SDL_SetTextureColorMod(cache, clr.r, clr.g, clr.b);
-#endif
-#if defined (SDL_SEAL_CURSES)
-                    SDL_SetRenderTextColor(render, clr.r, clr.g, clr.b);
-#endif
-                    if (args->mode & fillBackground_RunMode) {
-                        SDL_SetRenderDrawColor(render, clr.r, clr.g, clr.b, 0);
-                    }
-                }
                 prevCh[0] = prevCh[1] = 0;
                 continue;
             }

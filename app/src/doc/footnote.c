@@ -33,6 +33,11 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
         return;
     }
     const iRanges refs = inlineLinksIn_GmDocument(d->doc, run->text);
+    if (isEmpty_Range(&refs)) {
+        return;
+    }
+    const iRangecc escapeContext = runEscapeContext_GmDocument(d->doc, run);
+    setRunTextAttributes_GmDocument(d->doc, run);
     for (size_t i = refs.start; i < refs.end; i++) {
         const iGmInlineLink *ref = inlineLink_GmDocument(d->doc, i);
         if (!ref->footnote) {
@@ -53,9 +58,13 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
         if (!isTerminal_Platform()) {
             /* The frame covers the visible glyphs, which have extra spacing in justified text.
                The framed mark is drawn separately, centered in the frame. */
+            if (escapeContext.start) {
+                setEscapeContext_Text((iRangecc){ escapeContext.start, text.start });
+            }
             const iRect vis      = visualBounds_Text(run->font, text);
             const int   numChars = length_Rangecc(text);
             const int   natural  = measureRange_Text(run->font, text).advance.x;
+            setEscapeContext_Text(escapeContext);
             iRect       ink      = vis;
             if (numChars > 1) {
                 ink.size.x += (numChars - 1) * (x1 - x0 - natural) / numChars;
@@ -77,6 +86,7 @@ void addVisibleInlineLinks_DocumentView_(iDocumentView *d, const iGmRun *run) {
                            .isOpen     = isFootnoteOpen_GmDocument(d->doc, i),
                            .run        = run });
     }
+    setRunTextAttributes_GmDocument(d->doc, NULL);
 }
 
 void updateVisibleInlineLinks_DocumentView_(iDocumentView *d) {
@@ -144,9 +154,15 @@ void drawInlineLinks_DocumentView_(const iDocumentView *d, iPaint *p, const iGmR
             continue;
         }
         if (vis->isOpen) {
+            /* Escapes may change the font, but the inverted color stays. */
+            const iRangecc ctx = runEscapeContext_GmDocument(d->doc, run);
+            if (ctx.start) {
+                setEscapeContext_Text((iRangecc){ ctx.start, vis->text.start });
+            }
             fillRect_Paint(p, moved_Rect(vis->rect, offset), run->color);
-            drawRange_Text(run->font, add_I2(vis->framePos, offset), tmBackground_ColorId,
-                           vis->text);
+            drawRange_Text(run->font, add_I2(vis->framePos, offset),
+                           tmBackground_ColorId | permanent_ColorId, vis->text);
+            setEscapeContext_Text(ctx);
         }
         else if (vis->inlineLink == d->hoverInlineLink) {
             /* The whole run is drawn again so the glyphs stay in place. */

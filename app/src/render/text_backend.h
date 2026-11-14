@@ -299,6 +299,8 @@ struct Impl_FontRunArgs {
     iRasterFont *baseFont;
     int          baseFgColorId;
     iChar        overrideChar;
+    int          ansiFlags;
+    uint32_t     escapeContextCrc;
 };
 
 iLocalDef iBool equal_FontRunArgs(const iFontRunArgs *a, const iFontRunArgs *b) {

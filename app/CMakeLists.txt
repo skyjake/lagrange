@@ -276,6 +276,8 @@ set (SOURCES
     src/render/stb_truetype.h
     src/render/text.c
     src/render/text.h
+    src/render/escape.c
+    src/render/escape.h
     # Document:
     src/doc/banner.c
     src/doc/banner.h

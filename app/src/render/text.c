@@ -21,6 +21,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include "text.h"
+#include "escape.h"
 #include "color.h"
 #include "paint.h"
 #include "../fontpack.h"
@@ -28,7 +29,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include <the_Foundation/array.h>
 #include <the_Foundation/ptrarray.h>
-#include <the_Foundation/regexp.h>
 #include <lagrange/defs.h>
 #include <lagrange/prefs.h>
 #include <SDL3/SDL_hints.h>
@@ -45,15 +45,15 @@ void init_Text(iText *d, SDL_Renderer *render, float documentFontSizeFactor) {
     d->render          = render;
     d->contentFontSize = contentScale_Text * documentFontSizeFactor;
     d->gap             = gap_Text;
-    d->ansiEscape      = makeAnsiEscapePattern_Text(iFalse /* no ESC prefix */);
     d->baseFontId      = -1;
     d->baseFgColorId   = -1;
+    init_String(&d->escapeContext);
     d->disableColorEmoji = iFalse;
 }
 
 void deinit_Text(iText *d) {
     d->render = NULL;
-    iRelease(d->ansiEscape);
+    deinit_String(&d->escapeContext);
 }
 
 void setCurrent_Text(iText *d) {
@@ -86,6 +86,24 @@ void setAnsiFlags_Text(int ansiFlags) {
     current_Text_->ansiFlags = ansiFlags;
 }
 
+void setEscapeContext_Text(iRangecc precedingText) {
+    /* Only the escape sequences are kept. Everything before a full reset is irrelevant. */
+    iString *ctx = &current_Text_->escapeContext;
+    clear_String(ctx);
+    for (const char *pos = precedingText.start; pos < precedingText.end; pos++) {
+        iEscape esc;
+        if ((*pos == '\v' || *pos == 0x1b) && parse_Escape(&esc, pos, precedingText.end)) {
+            if (isFullReset_Escape(&esc)) {
+                clear_String(ctx);
+            }
+            if ((esc.mode == '\v' && !isEmpty_Range(&esc.args)) || esc.mode == 'm') {
+                appendRange_String(ctx, esc.range);
+            }
+            pos = esc.range.end - 1;
+        }
+    }
+}
+
 void setDisableColorEmoji_Text(iBool disable) {
     current_Text_->disableColorEmoji = disable;
 }
@@ -96,14 +114,6 @@ iBool isColorEmojiDisabled_Text(void) {
 
 int ansiFlags_Text(void) {
     return current_Text_->ansiFlags;
-}
-
-iRegExp *makeAnsiEscapePattern_Text(iBool includeEscChar) {
-    const char *pattern = "\x1b[[\\(\\)][?]?([0-9;AB]*?)([ABCDEFGHJKSTfhilmn])";
-    if (!includeEscChar) {
-        pattern++;
-    }
-    return new_RegExp(pattern, 0);
 }
 
 static iBool isEmojiSequenceBase_(iChar c) {
@@ -483,15 +493,19 @@ void drawTruncatedRange_Text(int fontId, iInt2 pos, int maxWidth, int color, iRa
     /* Each line is truncated separately. */
     iRangecc line = iNullRange;
     while (nextSplit_Rangecc(text, "\n", &line)) {
+        setEscapeContext_Text((iRangecc){ text.start, line.start });
         drawTruncatedLine_Text_(fontId, pos, maxWidth, color, line);
         pos.y += lineHeight_Text(fontId);
     }
+    setEscapeContext_Text(iNullRange);
 }
 
 int drawWrapRange_Text(int fontId, iInt2 pos, int maxWidth, int color, iRangecc text) {
     /* TODO: Use WrapText here, too */
+    const char *start = text.start;
     const char *endp;
     while (!isEmpty_Range(&text)) {
+        setEscapeContext_Text((iRangecc){ start, text.start });
         iInt2 adv = tryAdvance_Text(fontId, text, maxWidth, &endp);
         drawRange_Text(fontId, pos, color, (iRangecc){ text.start, endp });
         if (text.start == endp) {
@@ -503,6 +517,7 @@ int drawWrapRange_Text(int fontId, iInt2 pos, int maxWidth, int color, iRangecc 
         text.start = endp;
         pos.y += iMax(adv.y, lineHeight_Text(fontId));
     }
+    setEscapeContext_Text(iNullRange);
     return pos.y;
 }
 

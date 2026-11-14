@@ -395,6 +395,9 @@ const iGmRun *  renderProgressive_GmDocument(const iGmDocument *d, const iGmRun 
                                              void *context);
 void            runBaseAttributes_GmDocument(const iGmDocument *, const iGmRun *run,
                                              int *fontId_out, int *colorId_out);
+iRangecc        runEscapeContext_GmDocument (const iGmDocument *, const iGmRun *run);
+void            setRunTextAttributes_GmDocument(const iGmDocument *, const iGmRun *run); /* NULL resets */
+iRangecc        findRunLoc_GmDocument       (const iGmDocument *, const iGmRun *run, iInt2 pos);
 
 iRangecc        findText_GmDocument             (const iGmDocument *, const iString *text, const char *start);
 iRangecc        findTextBefore_GmDocument       (const iGmDocument *, const iString *text, const char *before);

@@ -33,6 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "documentwidget.h"
 #include "sidebarwidget.h"
 #include "render/paint.h"
+#include "render/escape.h"
 #include "scrollwidget.h"
 #include <lagrange/snippets.h>
 #include "root.h"
@@ -2329,7 +2330,7 @@ void resize_MainWindow(iMainWindow *d, int w, int h) {
 
 void setTitle_Window(iWindow *d, const iString *title) {
     iString *clean = collect_String(copy_String(title));
-    replaceRegExp_String(clean, iClob(makeAnsiEscapePattern_Text(iTrue)), "", NULL, NULL);
+    removeEscapes_String(clean);
     SDL_SetWindowTitle(d->win, cstr_String(clean));
     iLabelWidget *bar = findChild_Widget(get_Root()->widget, "winbar.title");
     if (bar) {

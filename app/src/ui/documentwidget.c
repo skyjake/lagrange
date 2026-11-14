@@ -54,6 +54,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "media/media.h"
 #include "periodic.h"
 #include "render/paint.h"
+#include "render/escape.h"
 #include "root.h"
 #include "mediaui.h"
 #include "scrollwidget.h"
@@ -1376,10 +1377,8 @@ static iBool handleCommand_DocumentWidget_(iDocumentWidget *d, const char *cmd) 
     if (equalWidget_Command(cmd, w, "banner.copy")) {
         const size_t index = arg_Command(cmd);
         if (index < numItems_Banner(d->banner)) {
-            iRegExp *ansi = iClob(makeAnsiEscapePattern_Text(iTrue));
             iString *msg = collect_String(copy_String(message_Banner(d->banner, index)));
-            replaceRegExp_String(msg, ansi, "", NULL, NULL);
-            removeColorEscapes_String(msg);
+            removeEscapes_String(msg);
             SDL_SetClipboardText(cstr_String(msg));
         }
         return iTrue;

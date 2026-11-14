@@ -1222,6 +1222,7 @@ static void run_Font_(iRasterFont *d, const iRunArgs *args) {
                                clr.r, clr.g, clr.b);
     }
     iAssert(args->text.end >= args->text.start);
+    const iString *escapeContext = &current_Text()->escapeContext;
     fontRun = makeOrFindCachedFontRun_(
         currentRaster_Text_(),
         &(iFontRunArgs){ args->maxLen,
@@ -1232,7 +1233,11 @@ static void run_Font_(iRasterFont *d, const iRunArgs *args) {
                              ? (iRasterFont *) font_Text(current_Text()->baseFontId)
                              : d,
                          current_Text()->baseFgColorId,
-                         wrap ? wrap->overrideChar : 0 },
+                         wrap ? wrap->overrideChar : 0,
+                         current_Text()->ansiFlags,
+                         isEmpty_String(escapeContext)
+                             ? 0
+                             : iCrc32(cstr_String(escapeContext), size_String(escapeContext)) },
         args->text,
         &didFindCachedFontRun);
     const iAttributedText *attrText    = &fontRun->attrText;

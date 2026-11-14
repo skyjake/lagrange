@@ -76,6 +76,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "gempub.h"
 #include "color.h"
 #include "render/text.h"
+#include "render/escape.h"
 #include "ui/metrics.h"
 #include "ui/mediaui.h"
 #include "ui/window.h"
@@ -901,16 +902,6 @@ static void removeNulls_String_(iString *d) {
     truncate_Block(&d->chars, n);
 }
 
-static iBool hasAnsiEscapes_(iRangecc text) {
-    static iRegExp *ansiEsc_;
-    if (!ansiEsc_) {
-        ansiEsc_ = new_RegExp("\x1b[[()]([0-9;AB]*?)[ABCDEFGHJKSTfimn]", 0);
-    }
-    iRegExpMatch m;
-    init_RegExpMatch(&m);
-    return matchRange_RegExp(ansiEsc_, text, &m);
-}
-
 static iBool isImportedWhole_GmDocument_(const iGmDocument *d) {
     /* Markdown conversion needs the whole document. */
     return d->origFormat == markdown_SourceFormat && d->viewFormat == gemini_SourceFormat;
@@ -1049,7 +1040,7 @@ static void importMore_GmDocument_(iGmDocument *d) {
     initRange_String(&chunk, (iRangecc){ start, end });
     replace_String(&chunk, "\r\n", "\n");
     removeNulls_String_(&chunk);
-    if (hasAnsiEscapes_(range_String(&chunk))) {
+    if (hasAnsiEscapes_Rangecc(range_String(&chunk))) {
         d->warnings |= ansiEscapes_GmDocumentWarning;
     }
     iGmRebase rebase;
@@ -1099,7 +1090,7 @@ static void import_GmDocument_(iGmDocument *d) {
         d->ansiEscapes = allowAll_AnsiFlag; /* Markdown uses escapes for styling */
     }
     if (isImportedWhole_GmDocument_(d)) {
-        if (hasAnsiEscapes_(range_String(&d->origSource))) {
+        if (hasAnsiEscapes_Rangecc(range_String(&d->origSource))) {
             d->warnings |= ansiEscapes_GmDocumentWarning;
         }
         importMarkdown_GmDocument_(d);
@@ -1401,7 +1392,7 @@ const iGmRun *findRun_GmDocument(const iGmDocument *d, iInt2 pos) {
 iRangecc findLoc_GmDocument(const iGmDocument *d, iInt2 pos) {
     const iGmRun *run = findRun_GmDocument(d, pos);
     if (run) {
-        return findLoc_GmRun(run, pos);
+        return findRunLoc_GmDocument(d, run, pos);
     }
     return iNullRange;
 }
@@ -1608,6 +1599,39 @@ void runBaseAttributes_GmDocument(const iGmDocument *d, const iGmRun *run, int *
         *fontId_out  = fontWithSize_Text(d->style.fonts[run->lineType], run->font % max_FontSize); /* retain size */
         *colorId_out = d->style.colors[run->lineType];
     }
+}
+
+iRangecc runEscapeContext_GmDocument(const iGmDocument *d, const iGmRun *run) {
+    /* Formatting is reset at the start of each source line, and carries over to its
+       wrapped segments. */
+    const iRangecc src = range_String(&d->source);
+    if (run->text.start <= src.start || run->text.start > src.end) {
+        return iNullRange;
+    }
+    const char *start = run->text.start;
+    while (start > src.start && start[-1] != '\n') {
+        start--;
+    }
+    return (iRangecc){ start, run->text.start };
+}
+
+void setRunTextAttributes_GmDocument(const iGmDocument *d, const iGmRun *run) {
+    if (!run) {
+        setBaseAttributes_Text(-1, -1);
+        setEscapeContext_Text(iNullRange);
+        return;
+    }
+    int fontId, colorId;
+    runBaseAttributes_GmDocument(d, run, &fontId, &colorId);
+    setBaseAttributes_Text(fontId, colorId);
+    setEscapeContext_Text(runEscapeContext_GmDocument(d, run));
+}
+
+iRangecc findRunLoc_GmDocument(const iGmDocument *d, const iGmRun *run, iInt2 pos) {
+    setRunTextAttributes_GmDocument(d, run);
+    const iRangecc loc = findLoc_GmRun(run, pos);
+    setRunTextAttributes_GmDocument(d, NULL);
+    return loc;
 }
 
 iBool isJustified_GmRun(const iGmRun *d) {

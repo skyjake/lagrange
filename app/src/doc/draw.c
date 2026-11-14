@@ -204,6 +204,7 @@ static void fillRange_DrawContext_(iDrawContext *d, const iGmRun *run, const iMa
     }
     if (*isInside || (contains_Range(&run->text, mark.start) ||
                       contains_Range(&mark, run->text.start))) {
+        setRunTextAttributes_GmDocument(d->view->doc, run);
         int x = 0;
         if (!*isInside) {
             x = advanceToLoc_GmRun(run, iMax(run->text.start, mark.start));
@@ -224,6 +225,7 @@ static void fillRange_DrawContext_(iDrawContext *d, const iGmRun *run, const iMa
         if (w > boundWidth - x) {
             w = boundWidth - x;
         }
+        setRunTextAttributes_GmDocument(d->view->doc, NULL);
         if (~run->flags & decoration_GmRunFlag) {
             const iInt2 visPos = init_I2(left_Rect(run->visBounds) + d->viewPos.x,
                                          top_Rect(run->bounds) + d->viewPos.y);
@@ -526,11 +528,7 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
                 drawHLine_Paint(&d->paint, visPos, width_Rect(run->visBounds), tmQuoteIcon_ColorId);
             }
         }
-        /* Base attributes. */ {
-            int f, c;
-            runBaseAttributes_GmDocument(doc, run, &f, &c);
-            setBaseAttributes_Text(f, c);
-        }
+        setRunTextAttributes_GmDocument(doc, run);
         /* Fancy date in Gemini feed links. */ {
             if (run->linkId && run->flags & startOfLine_GmRunFlag && ~run->flags & decoration_GmRunFlag) {
                 static iRegExp *datePattern_;
@@ -573,12 +571,15 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
                             run->text);
     runDrawn:;
         if (isHyphenated_GmRun(run)) {
-            /* The hyphen is not part of the source. */
+            /* The hyphen is not part of the source. Its formatting is from the end of the run. */
+            const iRangecc ctx = runEscapeContext_GmDocument(doc, run);
+            setEscapeContext_Text(ctx.start ? (iRangecc){ ctx.start, run->text.end } : iNullRange);
             drawRange_Text(
                 run->font, addX_I2(visPos, drawBoundWidth_GmRun(run)), fg, range_CStr("-"));
+            setEscapeContext_Text(ctx);
         }
         drawInlineLinks_DocumentView_(d->view, &d->paint, run, visPos);
-        setBaseAttributes_Text(-1, -1);
+        setRunTextAttributes_GmDocument(doc, NULL);
     }
     /* Presentation of links. */
     if (run->linkId && ~run->flags & decoration_GmRunFlag) {

@@ -27,12 +27,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "apple_text.h"
 #include "render/text.h"
 #include "render/font.h"
+#include "render/escape.h"
 #include "color.h"
 #include "ui/util.h"
 
 #include <lagrange/defs.h>
 #include <lagrange/prefs.h>
-#include <the_Foundation/regexp.h>
 #include <the_Foundation/string.h>
 
 #include <stdlib.h>
@@ -49,6 +49,15 @@ struct Impl_TextSegment {
     iColor  fgColor;   /* .a > 0: use this RGB directly; .a == 0: use fgColorId */
     iColor  bgColor;   /* .a > 0: fill background with this RGB */
 };
+
+static iTextSegment segment_(CFIndex startUtf16, CFIndex endUtf16, const iEscapeState *st) {
+    return (iTextSegment){ startUtf16,
+                           endUtf16,
+                           fontId_EscapeState(st),
+                           st->attrib.fgColorId,
+                           st->fgColor,
+                           st->bgColor };
+}
 
 CFStringRef lagBgKey_       = NULL; /* initialized in new_Text() */
 CFStringRef lagSfSymbolKey_ = NULL; /* initialized in new_Text() */
@@ -78,15 +87,8 @@ static const CTRunDelegateCallbacks kSfDelegateCallbacks_ = {
     kCTRunDelegateVersion1, sfDealloc_, sfAscent_, sfDescent_, sfWidth_
 };
 
-static iColor fgColor_(int fgColorId, iColor fg, iColor bg) {
-    if (fg.a > 0) {
-        return bg.a > 0 ? fg : legibleAnsiFg_Color(fg);
-    }
-    return get_Color(fgColorId);
-}
-
 static CGColorRef fgCgColor_(int fgColorId, iColor fg, iColor bg) {
-    return cgColorCreate_Apple(fgColor_(fgColorId, fg, bg));
+    return cgColorCreate_Apple(fgColor_Escape(fgColorId, fg, bg));
 }
 
 static float pointSize_(const iAppleText *tx, const iTextSegment *segments, size_t segCount,
@@ -191,143 +193,27 @@ static iBool prepare_AppleTextRun_(
     size_t  segCount  = 0;
     CFIndex segStartUtf16 = 0;
 
-    /* Escapes cannot change a permanent color. */
-    const iBool isPermanent = (baseColorId & permanent_ColorId) != 0;
-    baseColorId &= mask_ColorId;
-    /* Current styling state. */
-    int    curFontId    = baseFontId;
-    int    curFgColorId = baseColorId;
-    iColor curFgColor   = { 0, 0, 0, 0 }; /* .a == 0: use curFgColorId */
-    iColor curBgColor   = { 0, 0, 0, 0 }; /* .a == 0: no background */
-    iBool  isBold       = iFalse; /* SGR 1 selects high-intensity ANSI colors */
-    /* SGR styles and default colors are relative to the current base attributes. */
-    const int styleFontId    = current_Text()->baseFontId >= 0 ? current_Text()->baseFontId
-                                                               : baseFontId;
-    const int styleFgColorId = current_Text()->baseFgColorId;
-
+    iEscapeState st;
+    init_EscapeState(&st,
+                     baseFontId,
+                     baseColorId,
+                     current_Text()->baseFontId,
+                     current_Text()->baseFgColorId);
     const char *p   = rawText;
     const char *end = rawText + rawLen;
     while (p < end) {
-        if (*p == '\v') {
-            /* Flush current segment before changing state. */
-            if (utf16Idx > segStartUtf16) {
-                segments[segCount++] = (iTextSegment) { segStartUtf16, utf16Idx,   curFontId,
-                                                        curFgColorId,  curFgColor, curBgColor };
-            }
-            p++; /* skip the leading \v byte */
-            if (p >= end) break;
-            uint8_t esc = (uint8_t) *p++;
-            if (esc == '\v') { /* extended color range */
-                if (p < end) {
-                    uint8_t nextByte = (uint8_t) *p++;
-                    curFgColorId =
-                        (int) nextByte + asciiExtended_ColorEscape - asciiBase_ColorEscape;
-                }
-                curFgColor.a = 0;
-            }
-            else if (esc == '$') { /* restore default colors */
-                curFgColorId = baseColorId;
-                curFgColor.a = 0;
-                curBgColor.a = 0;
-            }
-            else { /* normal color index */
-                curFgColorId = (int) esc - asciiBase_ColorEscape;
-                curFgColor.a = 0;
-            }
-            if (isPermanent) {
-                curFgColorId = baseColorId;
-            }
-            segStartUtf16 = utf16Idx;
-            continue;
-        }
-        /* ANSI escapes. */
-        if (*p == 0x1b) {
-            const char *ansiStart = p + 1; /* skip past \x1b; pattern excludes it */
-            iRegExpMatch m;
-            init_RegExpMatch(&m);
-            if (match_RegExp(
-                    current_Text()->ansiEscape, ansiStart, (size_t) (end - ansiStart), &m)) {
+        if (*p == '\v' || *p == 0x1b) {
+            iEscape esc;
+            if (parse_Escape(&esc, p, end)) {
                 /* Flush current segment before changing state. */
                 if (utf16Idx > segStartUtf16) {
-                    segments[segCount++] = (iTextSegment) { segStartUtf16, utf16Idx,   curFontId,
-                                                            curFgColorId,  curFgColor, curBgColor };
+                    segments[segCount++] = segment_(segStartUtf16, utf16Idx, &st);
                 }
-                const int      ansi     = current_Text()->ansiFlags;
-                const char     mode     = capturedRange_RegExpMatch(&m, 2).start[0];
-                const iRangecc sequence = capturedRange_RegExpMatch(&m, 1);
-                if (ansi && mode == 'm') { /* Select Graphic Rendition */
-                    for (const char *seqPos = sequence.start; seqPos < sequence.end;) {
-                        char     *argEnd;
-                        const int arg = (int) strtoul(seqPos, &argEnd, 10);
-                        if (arg == 0) { /* reset all */
-                            curFontId = styleFontId;
-                            if (!isPermanent) {
-                                curFgColorId =
-                                    styleFgColorId != none_ColorId ? styleFgColorId : baseColorId;
-                            }
-                            curFgColor.a = 0;
-                            curBgColor.a = 0;
-                            isBold       = iFalse;
-                        }
-                        else if (arg == 1 && (ansi & allowFontStyle_AnsiFlag)) {
-                            curFontId = fontWithStyle_Text(styleFontId, bold_FontStyle);
-                            isBold    = iTrue;
-                            if (styleFgColorId == tmParagraph_ColorId && !isPermanent) {
-                                curFgColorId = tmFirstParagraph_ColorId;
-                                curFgColor.a = 0;
-                            }
-                        }
-                        else if (arg == 2 && (ansi & allowFontStyle_AnsiFlag)) {
-                            curFontId = fontWithStyle_Text(styleFontId, light_FontStyle);
-                            isBold    = iFalse;
-                        }
-                        else if (arg == 3 && (ansi & allowFontStyle_AnsiFlag)) {
-                            curFontId = fontWithStyle_Text(styleFontId, italic_FontStyle);
-                        }
-                        else if (arg == 10 && (ansi & allowFontStyle_AnsiFlag)) {
-                            curFontId = fontWithStyle_Text(styleFontId, regular_FontStyle);
-                            isBold    = iFalse;
-                        }
-                        else if (arg == 11 && (ansi & allowFontStyle_AnsiFlag)) {
-                            curFontId = fontWithFamily_Text(styleFontId, monospace_FontId);
-                            if (!isPermanent) {
-                                curFgColorId = tmPreformatted_ColorId;
-                                curFgColor.a = 0;
-                            }
-                        }
-                        else {
-                            /* Color code (30+, 38;2/5, etc.). SGR 39/49 may set a transparent
-                               color, which reverts to curFgColorId. */
-                            iColor      fgColor = curFgColor;
-                            iColor      bgColor = curBgColor;
-                            const char *seqEnd  = seqPos;
-                            ansiColors_Color((iRangecc) { seqPos, sequence.end },
-                                             styleFgColorId,
-                                             none_ColorId,
-                                             isBold,
-                                             (ansi & allowFg_AnsiFlag) ? &fgColor : NULL,
-                                             (ansi & allowBg_AnsiFlag) ? &bgColor : NULL,
-                                             &seqEnd);
-                            argEnd = (char *) seqEnd;
-                            if (!isPermanent) {
-                                curFgColor = fgColor;
-                                curBgColor = bgColor;
-                            }
-                        }
-                        seqPos = argEnd;
-                        if (seqPos < sequence.end) {
-                            if (*seqPos == ';')
-                                seqPos++;
-                            else
-                                break; /* malformed or unrecognized */
-                        }
-                    }
-                }
-                p             = ansiStart + length_Rangecc(capturedRange_RegExpMatch(&m, 0));
+                apply_EscapeState(&st, &esc);
+                p             = esc.range.end;
                 segStartUtf16 = utf16Idx;
                 continue;
             }
-            /* Not a recognized ANSI escape: fall through and treat \x1b as a regular char. */
         }
         /* Regular character: decode UTF-8 codepoint and copy to clean buffer. */
         iChar ch     = 0;
@@ -341,6 +227,7 @@ static iBool prepare_AppleTextRun_(
         }
         /* SF Symbol substitution: replace UI icon chars with inline images (U+FFFC placeholder).
            Only applies for UI-sized fonts; document fonts pass through unchanged. */
+        const int   curFontId  = fontId_EscapeState(&st);
         const char *symbolName = isUiFontId_(curFontId) ? systemImageName_Apple(ch) : NULL;
         if (symbolName) {
             const iAppleFont *af = constAppleFont_AppleText_(tx, curFontId);
@@ -354,7 +241,7 @@ static iBool prepare_AppleTextRun_(
             CGImageRef  img = sfSymbolImage_AppleText_(tx,
                                                        symbolName,
                                                        pts,
-                                                       fgColor_(curFgColorId, curFgColor, curBgColor),
+                                                       fgColor_EscapeState(&st),
                                                        (int) ceilf((asc + desc) * symbolScale));
             if (img) {
                 CGFloat wid = asc + desc; /* square slot; image is fit-inside at draw time */
@@ -385,8 +272,7 @@ static iBool prepare_AppleTextRun_(
     }
     /* Flush the final segment. */
     if (utf16Idx > segStartUtf16) {
-        segments[segCount++] = (iTextSegment) { segStartUtf16, utf16Idx,   curFontId,
-                                                curFgColorId,  curFgColor, curBgColor };
+        segments[segCount++] = segment_(segStartUtf16, utf16Idx, &st);
     }
     utf16Map[utf16Idx] = rawLen; /* sentinel: past-end offset */
     cleanBuf[cleanLen] = '\0';
