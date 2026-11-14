@@ -144,7 +144,7 @@ void drawInlineLinks_DocumentView_(const iDocumentView *d, iPaint *p, const iGmR
             continue;
         }
         if (vis->isOpen) {
-            fillRect_Paint(p, moved_Rect(vis->rect, offset), tmParagraph_ColorId);
+            fillRect_Paint(p, moved_Rect(vis->rect, offset), run->color);
             drawRange_Text(run->font, add_I2(vis->framePos, offset), tmBackground_ColorId,
                            vis->text);
         }
