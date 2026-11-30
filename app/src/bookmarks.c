@@ -364,7 +364,17 @@ struct Impl_BookmarkLoader {
     uint32_t           baseId;
     uint32_t           dupFolderId;
     iBool              didImportDuplicates;
+    iStringSet        *existing; /* keys of bookmarks already present (when importing) */
 };
+
+static const iString *importKey_Bookmark_(const iBookmark *d) {
+    /* Bookmarks match if they have the same URL and identity. Trashed bookmarks only match
+       other trashed bookmarks, so the trash does not hide bookmarks that are missing. */
+    return collectNewFormat_String("%d %s %s",
+                                   isTrash_Bookmark(d),
+                                   cstr_String(&d->identity),
+                                   cstrCollect_String(lower_String(&d->url)));
+}
 
 static void handleTable_BookmarkLoader_(void *context, const iString *table, iBool isStart) {
     iBookmarkLoader *d = context;
@@ -376,12 +386,11 @@ static void handleTable_BookmarkLoader_(void *context, const iString *table, iBo
     }
     else if (d->bm) {
         /* Check if import rules. */
-        if (d->baseId && !isFolder_Bookmark(d->bm)) {
-            const uint32_t existing = findUrlIdent_Bookmarks(d->bookmarks, &d->bm->url,
-                                                             &d->bm->identity);
-            if (existing) {
-                if (d->method == ifMissing_ImportMethod) {
-                    /* Already have this one. */
+        if (d->existing && !isFolder_Bookmark(d->bm)) {
+            const iString *key = importKey_Bookmark_(d->bm);
+            if (contains_StringSet(d->existing, key)) {
+                if (d->method == ifMissing_ImportMethod || isTrash_Bookmark(d->bm)) {
+                    /* Already have this one. A second copy in the trash would be useless. */
                     delete_Bookmark(d->bm);
                     d->bm = NULL;
                     return;
@@ -390,6 +399,9 @@ static void handleTable_BookmarkLoader_(void *context, const iString *table, iBo
                     d->bm->parentId = d->dupFolderId;
                     d->didImportDuplicates = iTrue;
                 }
+            }
+            else {
+                insert_StringSet(d->existing, key);
             }
         }
         d->bookmarks->idEnum = iMax(d->bookmarks->idEnum, d->loadId);
@@ -452,10 +464,49 @@ static void init_BookmarkLoader(iBookmarkLoader *d, iBookmarks *bookmarks) {
     d->baseId = bookmarks->idEnum; /* allows importing bookmarks without ID conflicts */
     d->dupFolderId = 0;
     d->didImportDuplicates = iFalse;
+    d->existing = NULL;
 }
 
 static void deinit_BookmarkLoader(iBookmarkLoader *d) {
+    iRelease(d->existing);
     delete_TomlParser(d->toml);
+}
+
+static int cmpId_Bookmark_(const iBookmark **a, const iBookmark **b) {
+    return iCmp(id_Bookmark(*a), id_Bookmark(*b));
+}
+
+static iBool filterTrashedNonFolder_Bookmark_(void *context, const iBookmark *bm) {
+    iUnused(context);
+    return isTrash_Bookmark(bm) && !isFolder_Bookmark(bm);
+}
+
+static void removeDuplicateTrash_Bookmarks_(iBookmarks *d) {
+    /* Cleanup for an early 2.0.x bug. */
+    iStringSet *seen = new_StringSet();
+    size_t numRemoved = 0;
+    iConstForEach(PtrArray,
+                  i,
+                  list_Bookmarks(d, cmpId_Bookmark_, filterTrashedNonFolder_Bookmark_, NULL)) {
+        const iBookmark *bm  = i.ptr;
+        const iString   *key = collectNewFormat_String("%s %.0f %s %s",
+                                                       cstr_String(importKey_Bookmark_(bm)),
+                                                       seconds_Time(&bm->when),
+                                                       cstr_String(&bm->notes),
+                                                       cstr_String(&bm->title));
+        if (contains_StringSet(seen, key)) {
+            delete_Bookmark((iBookmark *) remove_Hash(&d->bookmarks, id_Bookmark(bm)));
+            numRemoved++;
+        }
+        else {
+            insert_StringSet(seen, key);
+        }
+    }
+    iRelease(seen);
+    if (numRemoved) {
+        /* Saved, backed up, and synced like any other change. */
+        notify_App("bookmarks.changed");
+    }
 }
 
 static iBool doRemove_Bookmarks_(iBookmarks *d, uint32_t id) {
@@ -473,6 +524,16 @@ static iBool doRemove_Bookmarks_(iBookmarks *d, uint32_t id) {
 }
 
 static void load_BookmarkLoader(iBookmarkLoader *d, iStream *stream) {
+    if (d->baseId) {
+        /* Build a lookup table for better performance. */
+        d->existing = new_StringSet();
+        iConstForEach(Hash, i, &d->bookmarks->bookmarks) {
+            const iBookmark *bm = (const iBookmark *) i.value;
+            if (!isFolder_Bookmark(bm)) {
+                insert_StringSet(d->existing, importKey_Bookmark_(bm));
+            }
+        }
+    }
     if (d->baseId && d->method == all_ImportMethod) {
         /* Make a folder for possible duplicate bookmarks. */
         d->dupFolderId =
@@ -544,6 +605,7 @@ void deserialize_Bookmarks(iBookmarks *d, iStream *ins, enum iImportMethod metho
     load_BookmarkLoader(&loader, ins);
     mergeFolders_BookmarkLoader(&loader);
     deinit_BookmarkLoader(&loader);
+    removeDuplicateTrash_Bookmarks_(d); /* may also arrive via sync */
     unlock_Mutex(d->mtx);
 }
 
@@ -562,6 +624,9 @@ void load_Bookmarks(iBookmarks *d, const char *dirPath) {
     init_BookmarkLoader(&loader, d);
     load_BookmarkLoader(&loader, stream_File(f));
     deinit_BookmarkLoader(&loader);
+    lock_Mutex(d->mtx);
+    removeDuplicateTrash_Bookmarks_(d);
+    unlock_Mutex(d->mtx);
 }
 
 void serialize_Bookmarks(const iBookmarks *d, iStream *out) {

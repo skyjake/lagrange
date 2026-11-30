@@ -790,8 +790,12 @@ static void init_App_(iApp *d, int argc, char **argv) {
 #if defined (iPlatformAndroid)
     /* The Java side can now post commands, e.g., to open the URL that launched the app. */
     javaCommand_Android("app.launched");
-    /* See if there is something to import from backup. */
-    javaCommand_Android("backup.load");
+    if (isFirstRun) {
+        /* User data is missing (e.g., after reinstalling); see if there is something to
+           import from backup. Importing it on every launch would bring back bookmarks that
+           were deleted elsewhere and synced here. */
+        javaCommand_Android("backup.load");
+    }
 #endif
 #if defined (LAGRANGE_ENABLE_X11_XLIB)
     if (d->window) {

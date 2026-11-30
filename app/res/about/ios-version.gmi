@@ -1,5 +1,9 @@
 # Release notes (iOS)
 
+## 2.0.5
+* Fixed: Import may duplicate trashed bookmarks. Previously created duplicates are now removed.
+* Improved speed of importing bookmarks.
+
 ## 2.0.4
 * Switching away from the reader tab restores the previous sidebar mode, if the reader tab switched it to Feeds.
 * Fixed: Touch gestures taken over by the operating system confuse the app UI.
