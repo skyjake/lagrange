@@ -1,7 +1,7 @@
 cmake_minimum_required (VERSION 3.15)
 
 project (Lagrange
-    VERSION 2.0.4
+    VERSION 2.0.5
     DESCRIPTION "A Beautiful Gemini Client"
     LANGUAGES C
 )
@@ -14,7 +14,7 @@ if (ANDROID)
     # Note: remember to update version in Gradle, AndroidManifest.xml
     #set (PROJECT_VERSION 2.0.x)
     set (ANDROID_BUILD_VERSION 1)   # keep at 1 unless multiple revisions needed
-    set (ANDROID_BUILD_DATE "2026-11-23")
+    set (ANDROID_BUILD_DATE "2026-11-30")
 endif ()
 set (LAGRANGE_APP_VERSION ${PROJECT_VERSION}) # subprojects have their own PROJECT_VERSION
 
