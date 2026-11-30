@@ -39,6 +39,17 @@
     </provides>
     <update_contact>jaakko.keranen@iki.fi</update_contact>
     <releases>
+        <release version="2.0.5" date="2026-11-30">
+            <description>
+                <ul>
+                    <li>Fixed: Import may duplicate trashed bookmarks. Previously created duplicates are now removed.</li>
+                    <li>Improved speed of importing bookmarks.</li>
+                </ul>
+                <p>The full release notes can be viewed inside the app by opening
+                    the "about:version" page.</p>
+            </description>
+            <url>https://github.com/skyjake/lagrange/releases/tag/v2.0.5</url>
+        </release>
         <release version="2.0.4" date="2026-11-23">
             <description>
                 <ul>
@@ -229,17 +240,6 @@
                     the "about:version" page.</p>
             </description>
             <url>https://github.com/skyjake/lagrange/releases/tag/v1.20.9</url>
-        </release>
-        <release version="1.20.8" date="2026-06-22">
-            <description>
-                <ul>
-                    <li>Adjusted first-line indentation so it not applied to text that looks like lists (starts with punctuation, numbers, etc.).</li>
-                    <li>Updated UI translations.</li>
-                </ul>
-                <p>The full release notes can be viewed inside the app by opening
-                    the "about:version" page.</p>
-            </description>
-            <url>https://github.com/skyjake/lagrange/releases/tag/v1.20.8</url>
         </release>
     </releases>
 </component>
