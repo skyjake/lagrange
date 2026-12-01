@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-01-21 09:41+0000\n"
-"PO-Revision-Date: 2026-12-01 11:00+0000\n"
+"PO-Revision-Date: 2026-12-01 12:30+0000\n"
 "Last-Translator: jan Talun <maow6004@gmail.com>\n"
 "Language-Team: Japanese <http://weblate.skyjake.fi/projects/lagrange/ui/ja/>"
 "\n"
@@ -575,7 +575,7 @@ msgid_plural "feeds.list.counts.n"
 msgstr[0] "%u フィードに %%s を含めて購読します。\n"
 
 msgid "feeds.list.refreshtime.now"
-msgstr "最近の更新はたった今行われました。"
+msgstr "たった今更新されました。"
 
 msgid "fontpack.meta.disabled"
 msgstr ", 無効"
@@ -709,7 +709,7 @@ msgstr "フィード一覧"
 
 #, c-format
 msgid "feeds.list.refreshtime"
-msgstr "最新の更新は %s 行われました。"
+msgstr "%s に更新されました。"
 
 msgid "prefs.theme.black"
 msgstr "黒"
@@ -1697,7 +1697,7 @@ msgid "heading.upload.misfin"
 msgstr "Misfin メッセージの送信"
 
 msgid "heading.upload.misfin.noident"
-msgstr "Misfin IDなし"
+msgstr "Misfin ID なし"
 
 msgid "dlg.upload.misfin.noident"
 msgstr "メッセージを送信するにはまず Misfin 証明書をインポートする必要があります。"
@@ -1721,7 +1721,7 @@ msgid "dlg.certwarn.title"
 msgstr "セキュリティ問題"
 
 msgid "heading.certimport"
-msgstr "IDのインポート"
+msgstr "ID のインポート"
 
 msgid "dlg.newident.commonname"
 msgstr "コモンネーム:"
@@ -1742,7 +1742,7 @@ msgid "bookmark.export.format.tags"
 msgstr "タグはレベル2の見出しで定義されます。"
 
 msgid "dlg.bookmark.identity"
-msgstr "ピン留めされたID:"
+msgstr "ピン留めされた ID:"
 
 msgid "heading.prefs.appearance"
 msgstr "外観"
@@ -1784,16 +1784,16 @@ msgid "ident.stopuse.all"
 msgstr "常時使用の停止"
 
 msgid "heading.ident.use"
-msgstr "IDの使用"
+msgstr "ID の用途"
 
 msgid "menu.edit.notes"
 msgstr "メモの編集…"
 
 msgid "heading.ident.notes"
-msgstr "IDのメモ"
+msgstr "ID のメモ"
 
 msgid "dlg.cert.fingerprint"
-msgstr "Fingerprint"
+msgstr "識別情報"
 
 #, c-format
 msgid "dlg.import.found"
@@ -1801,7 +1801,7 @@ msgid_plural "dlg.import.found.n"
 msgstr[0] "ページに %d ヶ所新しいリンクが見つかりました。"
 
 msgid "dlg.upload.id.default"
-msgstr "デフォルトのID"
+msgstr "デフォルトの ID"
 
 msgid "dlg.newident.scope.none"
 msgstr "未使用"
@@ -1841,7 +1841,7 @@ msgid "ident.delete"
 msgstr "IDの削除…"
 
 msgid "dlg.cert.trust"
-msgstr "信頼"
+msgstr "信頼する"
 
 msgid "glyphfinder.results.empty"
 msgstr "申し訳ありませんが、一致するフォントパックは見つかりませんでした。"
@@ -1958,7 +1958,7 @@ msgid "menu.identity.newdomain"
 msgstr "ドメインの新しい ID…"
 
 msgid "dlg.newident.create"
-msgstr "IDの作成"
+msgstr "ID の作成"
 
 # This label should be fairly short so it fits in a button in the sidebar.
 msgid "sidebar.action.feeds.markallread"
@@ -2017,7 +2017,7 @@ msgid "ident.stopuse"
 msgstr "このページの使用を停止"
 
 msgid "ident.fingerprint"
-msgstr "SHA-256 Fingerprint をコピー"
+msgstr "SHA-256 識別情報をコピー"
 
 msgid "sidebar.empty.unread"
 msgstr "未読エントリなし"
@@ -2069,7 +2069,7 @@ msgid "menu.input.precedingline"
 msgstr "前行の貼り付け"
 
 msgid "dlg.ident.delete"
-msgstr "IDとファイルを削除"
+msgstr "ID とファイルを削除"
 
 msgid "heading.unsub"
 msgstr "購読解除"
@@ -2078,7 +2078,7 @@ msgid "pageinfo.cert.status"
 msgstr "証明書の状態:"
 
 msgid "pageinfo.cert.ca.verified"
-msgstr "CA によって検証済"
+msgstr "CA によって検証済み"
 
 msgid "sitespec.palette"
 msgstr "テーマパレットシード:"
@@ -2087,7 +2087,7 @@ msgid "keys.menubar.focus"
 msgstr "メニューバーのフォーカス"
 
 msgid "keys.identmenu"
-msgstr "IDメニューを開く"
+msgstr "ID メニューを開く"
 
 #, c-format
 msgid "dlg.input.prompt"
@@ -2259,7 +2259,7 @@ msgid "keys.feeds.showall"
 msgstr "サイドバー: すべてのフィードエントリーを表示"
 
 msgid "heading.newident"
-msgstr "新しいID"
+msgstr "新しい ID"
 
 msgid "error.badresource.msg"
 msgstr "要求されたリソースは存在しません。"
@@ -2298,7 +2298,7 @@ msgid "menu.paste.snippet"
 msgstr "スニペットの貼り付け"
 
 msgid "menu.snippet.add"
-msgstr "Selection からのスニペット…"
+msgstr "選択範囲からスニペットを作成…"
 
 msgid "error.badresource"
 msgstr "リソースが無効です"
@@ -2366,7 +2366,7 @@ msgid "dlg.ident.notes"
 msgstr "%s に関するメモ:"
 
 msgid "sidebar.empty.idents"
-msgstr "IDなし"
+msgstr "ID なし"
 
 msgid "heading.sitespec"
 msgstr "サイト固有の設定"
@@ -2425,9 +2425,7 @@ msgid "gempub.cover.aboutbook"
 msgstr "この本について"
 
 msgid "bookmark.export.taginfo"
-msgstr ""
-"このリストでは、各見出しはブックマークタグを表します。タグ付きブックマークのみがリストされています。複数のタグを持つブックマークは、各タグの下で繰り返され"
-"ます。"
+msgstr "このリストでの各見出しはブックマークのタグです。タグ付きのブックマークのみが表示され、複数タグがある場合は各タグの下に繰り返されます。"
 
 msgid "bookmark.export.format.otherlines"
 msgstr ""
@@ -2999,7 +2997,7 @@ msgid "sync.identity.notes"
 msgstr "デバイス間でユーザーデータを同期するために使用されます"
 
 msgid "sync.error.decrypt"
-msgstr "同期されたデータを復号できませんでした。すべてのデバイスで同じ同期IDが使われているか確認してください。"
+msgstr "同期されたデータを復号できませんでした。すべてのデバイスで同じ同期 ID が使われているか確認してください。"
 
 msgid "gempub.page.contents"
 msgstr "目次"
@@ -3042,7 +3040,7 @@ msgid "prefs.sync.interval"
 msgstr "間隔:"
 
 msgid "prefs.sync.newidentity"
-msgstr "新しい同期ID"
+msgstr "新しい同期 ID"
 
 msgid "prefs.sync.now"
 msgstr "今すぐ同期"
@@ -3494,7 +3492,7 @@ msgid "prefs.pagetheme.dark"
 msgstr "ページ分割時のダーク:"
 
 msgid "heading.sync.newidentity"
-msgstr "新しい同期ID"
+msgstr "新しい同期 ID"
 
 msgid "sync.error.servercert"
 msgstr "同期サーバーの証明書に Ed25519 鍵が使用されていません。"
@@ -3509,10 +3507,10 @@ msgid "sync.error.editoropen"
 msgstr "同期の前に、ブックマークエディタとサイト設定を閉じてください。"
 
 msgid "sync.error.identity"
-msgstr "同期IDが見つからないか、指定された形式 (Ed25519 鍵) になっていません。"
+msgstr "同期 ID が見つからないか、指定された形式 (Ed25519 鍵) になっていません。"
 
 msgid "sync.error.newidentity"
-msgstr "IDを作成できませんでした。"
+msgstr "ID を作成できませんでした。"
 
 msgid "dlg.newident.keytype.rsa"
 msgstr "RSA (2048ビット)"
@@ -3586,8 +3584,8 @@ msgstr "世代"
 
 msgid "dlg.sync.newidentity.info"
 msgstr ""
-"同期するデバイス間では、同じ同期IDを共有する必要があります。異なる同期IDのデバイス同士は同期されません。同期IDは \"ID\" "
-"サイドバーで管理できます。同期IDは他の用途には使用しないことが推奨されます。このIDには Ed25519 鍵が使用されています。"
+"同期するデバイス間では、同じ同期 ID を共有してください。(異なる同期 ID のデバイス同士は同期されません。) 同期 ID は \"ID\" "
+"サイドバーで管理できます。同期 ID は他の用途には使用しないことが推奨されます。(この ID には Ed25519 鍵が使用されています。)"
 
 msgid "sync.error.timeout"
 msgstr "同期サーバーが時間内に応答しませんでした。"
@@ -3758,10 +3756,10 @@ msgid "sync.status.error"
 msgstr "エラー:"
 
 msgid "sync.identity.name"
-msgstr "IDを同期"
+msgstr "ID を同期"
 
 msgid "dlg.sync.newidentity"
-msgstr "新しい同期IDの名前を入力してください。"
+msgstr "新しい同期 ID の名前を入力してください。"
 
 msgid "sync.error.expired"
 msgstr "同期サーバーの証明書の有効期限が切れています。"
