@@ -1,5 +1,8 @@
 # Release notes
 
+## 2.0.6
+* macOS: Fixed Smol Emoji font not getting selected for drawing (with color emoji disabled).
+
 ## 2.0.5
 * Fixed: Import may duplicate trashed bookmarks. Previously created duplicates are now removed.
 * Improved speed of importing bookmarks.
