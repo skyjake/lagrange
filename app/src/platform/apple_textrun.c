@@ -484,14 +484,21 @@ static iBool prepare_AppleTextRun_(
                     continue;
                 }
             }
+            CTFontRef font = NULL;
             if (isEmoji_Char(ch)) {
-                CTFontRef font =
-                    overrideFont_AppleText_(tx, ch, pointSize_(tx, segments, segCount, u16));
-                if (font) {
-                    CFRange range = CFRangeMake(u16, u16end - u16);
-                    CFAttributedStringSetAttribute(mAttrStr, range, kCTFontAttributeName, font);
-                    CFRelease(font);
+                font = overrideFont_AppleText_(tx, ch, pointSize_(tx, segments, segCount, u16));
+            }
+            else {
+                CTFontRef base = overrideFontForChar_AppleText_(tx, ch);
+                if (base) {
+                    font = CTFontCreateCopyWithAttributes(
+                        base, (CGFloat) pointSize_(tx, segments, segCount, u16), NULL, NULL);
                 }
+            }
+            if (font) {
+                CFRange range = CFRangeMake(u16, u16end - u16);
+                CFAttributedStringSetAttribute(mAttrStr, range, kCTFontAttributeName, font);
+                CFRelease(font);
             }
             cp += nb;
             u16  = u16end;

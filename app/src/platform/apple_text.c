@@ -274,6 +274,35 @@ CTFontRef overrideFont_AppleText_(const iAppleText *d, iChar ch, float pointSize
     return CTFontCreateWithName(CFSTR("AppleColorEmoji"), (CGFloat) pointSize, NULL);
 }
 
+CTFontRef overrideFontForChar_AppleText_(const iAppleText *d, iChar ch) {
+    if (ch == 0x20 || d->overrideFontId < 0 ||
+        (get_Prefs()->colorEmoji && !isColorEmojiDisabled_Text())) {
+        return NULL;
+    }
+    const iAppleFont *af =
+        constAppleFont_AppleText_(d, FONT_ID(d->overrideFontId, regular_FontStyle, uiNormal_FontSize));
+    if (!af || !af->font.file || !af->font.file->data) {
+        return NULL;
+    }
+    UniChar uChars[2];
+    CGGlyph glyphs[2];
+    CFIndex nUnits = 1;
+    if (ch >= 0x10000) {
+        iChar tmp = ch - 0x10000;
+        uChars[0] = (UniChar) (0xD800 + (tmp >> 10));
+        uChars[1] = (UniChar) (0xDC00 + (tmp & 0x3FF));
+        nUnits    = 2;
+    }
+    else {
+        uChars[0] = (UniChar) ch;
+    }
+    CTFontRef ref = (CTFontRef) (uintptr_t) af->font.file->data;
+    if (CTFontGetGlyphsForCharacters(ref, uChars, glyphs, nUnits) && glyphs[0] != 0) {
+        return ref;
+    }
+    return NULL;
+}
+
 static iBool isSameFont_(CTFontRef a, CTFontRef b) {
     CFStringRef na = CTFontCopyPostScriptName(a);
     CFStringRef nb = CTFontCopyPostScriptName(b);

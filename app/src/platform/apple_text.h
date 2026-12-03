@@ -75,6 +75,7 @@ iDeclareTypeConstructionArgs(AppleTextRun,
 const iAppleFont *  constAppleFont_AppleText_   (const iAppleText *, int fontId);
 CFArrayRef          cascadeList_AppleText_      (const iAppleText *);
 CTFontRef           overrideFont_AppleText_     (const iAppleText *, iChar ch, float pointSize);
+CTFontRef           overrideFontForChar_AppleText_(const iAppleText *, iChar ch); /* not retained */
 CTFontRef           sequenceFont_AppleText_     (const iAppleText *, const UniChar *seq, CFIndex len,
                                                  float pointSize); /* B&W Emoji ligature */
 
