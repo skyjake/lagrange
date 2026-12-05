@@ -3,8 +3,8 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-01-21 09:41+0000\n"
-"PO-Revision-Date: 2026-12-01 12:30+0000\n"
-"Last-Translator: Griffen Schwiesow <griffen@zipmail.ch>\n"
+"PO-Revision-Date: 2026-12-05 07:57+0000\n"
+"Last-Translator: jan Talun <maow6004@gmail.com>\n"
 "Language-Team: Japanese <http://weblate.skyjake.fi/projects/lagrange/ui/ja/>"
 "\n"
 "Language: ja\n"
@@ -1450,7 +1450,7 @@ msgstr "ファイル"
 
 # A language choice in the Translation dialog.
 msgid "lang.eo"
-msgstr "エスペラント語"
+msgstr "エスペラント"
 
 # A language choice in the Translation dialog.
 msgid "lang.fi"
