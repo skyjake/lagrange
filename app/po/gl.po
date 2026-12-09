@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-01-25 09:20+0000\n"
-"PO-Revision-Date: 2026-12-08 23:55+0000\n"
+"PO-Revision-Date: 2026-12-09 08:01+0000\n"
 "Last-Translator: josé m. <correoxm@disroot.org>\n"
 "Language-Team: Galician <http://weblate.skyjake.fi/projects/lagrange/ui/gl/>"
 "\n"
@@ -1319,7 +1319,7 @@ msgid "archive.exit"
 msgstr "Saír do arquivo"
 
 msgid "doc.pre.nocaption"
-msgstr "Texto sen formato sen lenda"
+msgstr "Texto plano sen descrición"
 
 msgid "media.untitled.audio"
 msgstr "Audio"
@@ -3306,3 +3306,452 @@ msgstr "Fechar pestanas"
 
 msgid "menu.multi.bookmarks.delete"
 msgstr "Eliminar marcadores"
+
+msgid "hint.sync.server"
+msgstr "gemini://sync.skyjake.fi:1966"
+
+msgid "prefs.sync.interval"
+msgstr "Periodicidade:"
+
+msgid "prefs.scope"
+msgstr "Aplica a:"
+
+msgid "prefs.scope.site.style"
+msgstr "Usa estilo propio para sitio:"
+
+msgid "prefs.pageturn.none"
+msgstr "Ningún"
+
+msgid "prefs.pageturn.scroll"
+msgstr "Desprazar"
+
+msgid "prefs.pageturn.curl"
+msgstr "Virar"
+
+msgid "prefs.hideviewtools"
+msgstr "Ocultar ferramentas de visualización:"
+
+msgid "prefs.webvariant"
+msgstr "IU web:"
+
+# Which protocols should the monospace body font by applied with.
+msgid "prefs.mono.doc"
+msgstr "Corpo monoespazo:"
+
+# Public key that identifies this browser to a custom relay.
+msgid "prefs.relay.key"
+msgstr "Clave pública:"
+
+msgid "keys.group.navigation"
+msgstr "Navegación"
+
+msgid "keys.group.scroll"
+msgstr "Desprazamento"
+
+msgid "keys.group.links"
+msgstr "Ligazóns"
+
+msgid "keys.group.view"
+msgstr "Ver"
+
+msgid "keys.group.tabs"
+msgstr "Pestanas"
+
+msgid "keys.group.ui"
+msgstr "Interface"
+
+msgid "keys.group.other"
+msgstr "Outros"
+
+msgid "prefs.boldlink.help"
+msgstr ""
+"As ligazóns non visitadas son máis grosas nas cores da páxina seleccionada ("
+"escuro ou claro)."
+
+msgid "prefs.font.coloremoji"
+msgstr "Cor das emoticonas:"
+
+msgid "prefs.tinylogsize"
+msgstr "Tamaño memoria tobo tinylog:"
+
+msgid "heading.storage.unavailable"
+msgstr "Almacenaxe non dispoñible"
+
+msgid "dlg.storage.unavailable"
+msgstr ""
+"Este navegador non permiteu a Lagrange usar a almacenaxe persistente. Non se "
+"vai gardar nada despois de fechar a páxina."
+
+msgid "keys.group.page"
+msgstr "Páxina"
+
+msgid "keys.group.split"
+msgstr "Vista separada"
+
+msgid "keys.group.bookmarks"
+msgstr "Marcadores e Canles"
+
+msgid "ident.use.domain"
+msgstr "Usar neste dominio"
+
+msgid "prefs.promptposition"
+msgstr "Posición do cadro para escribir texto:"
+
+msgid "prefs.sidebar.reset"
+msgstr "Restablecer predeterminados"
+
+msgid "prefs.sync.server"
+msgstr "Servidor:"
+
+msgid "prefs.sync.identity"
+msgstr "Identidade:"
+
+msgid "prefs.sync.identity.none"
+msgstr "Ningunha"
+
+msgid "prefs.sync.newidentity"
+msgstr "Nova identidade sincr"
+
+msgid "prefs.sync.now"
+msgstr "Sincr agora"
+
+# Web version: server that relays network connections.
+msgid "heading.prefs.relay"
+msgstr "Repetidor WebSocket"
+
+msgid "prefs.thickscroll"
+msgstr "Barras de desprazamento anchas:"
+
+msgid "heading.prefs.typography"
+msgstr "Tipografías"
+
+msgid "prefs.scope.custom.theme"
+msgstr "Usar decorado propio para %s:"
+
+msgid "heading.prefs.toolbars"
+msgstr "Barras de ferramentas"
+
+msgid "prefs.releasenotes"
+msgstr "Mostrar notas da versión:"
+
+msgid "prefs.pagetheme.dark"
+msgstr "Paxinación en escuro:"
+
+msgid "prefs.doctheme.name.arboreal"
+msgstr "Arbóreo"
+
+msgid "prefs.doctheme.name.ember"
+msgstr "Ascua"
+
+msgid "prefs.quotes"
+msgstr "Citas"
+
+msgid "prefs.relay.url"
+msgstr "Repetidor persoal:"
+
+msgid "prefs.relay.user"
+msgstr "Identificador:"
+
+msgid "prefs.relay.password"
+msgstr "Contrasinal:"
+
+msgid "prefs.socks"
+msgstr "Mandatario activado:"
+
+msgid "dlg.book.saved"
+msgstr "Puxemos \"%s\" no estante."
+
+msgid "dlg.book.open"
+msgstr "Abrir libro"
+
+msgid "heading.book.exists"
+msgstr "O libro xa está gardado"
+
+msgid "dlg.book.exists"
+msgstr ""
+"Xa hai unha copia diferente de \"%s\" no estante. Queres sobrescribilo con "
+"esta versión?"
+
+msgid "heading.book.synced"
+msgstr "Sincronizouse a posición de lectura"
+
+# %d is a chapter number.
+msgid "dlg.book.synced"
+msgstr ""
+"Este libro ten unha posición de lectura máis recente noutro dos teus "
+"dispositivos, no capítulo %d."
+
+msgid "dlg.book.synced.frontmatter"
+msgstr ""
+"Este libro ten unha posición de lectura máis recente noutro dispositivo, ao "
+"principio do libro."
+
+msgid "dlg.book.synced.jump"
+msgstr "Ir á posición sincronizada"
+
+msgid "heading.book.newedition"
+msgstr "Actualización dispoñible"
+
+# %s is the book's title.
+msgid "dlg.book.newedition"
+msgstr "Descargouse unha versión máis recente de \"%s\" noutro dispositivo."
+
+msgid "dlg.book.newedition.update"
+msgstr "Actualizar"
+
+msgid "dlg.book.overwrite"
+msgstr "Sobrescribir"
+
+msgid "heading.subscribeall"
+msgstr "Subscribirse a todo"
+
+msgid "dlg.subscribeall.type.auto"
+msgstr "Autodetectar"
+
+msgid "dlg.subscribeall.notfound"
+msgstr "Non hai novos URL gemini nesta páxina aos que subscribirse."
+
+# Short form of an auto-reload interval in minutes.
+#, c-format
+msgid "reload.short.minutes"
+msgstr "%dm"
+
+# Short form of an auto-reload interval in hours.
+#, c-format
+msgid "reload.short.hours"
+msgstr "%dh"
+
+# Short form of a daily auto-reload interval.
+msgid "reload.short.day"
+msgstr "1d"
+
+msgid "menu.copy.filepath"
+msgstr "Copiar ruta ao ficheiro"
+
+msgid "menu.copyresponse"
+msgstr "Copiar ligazón de resposta"
+
+msgid "import.userdata.books"
+msgstr "Posicións de lectura:"
+
+msgid "dlg.userdata.newer"
+msgstr "Todo (manter máis recente)"
+
+# File type filter in the Import User Data file dialog.
+msgid "filter.zip"
+msgstr "Arquivo ZIP"
+
+msgid "dlg.newident.keytype.ecdsa"
+msgstr "ECDSA (P-256)"
+
+msgid "dlg.newident.keytype.ed25519"
+msgstr "Ed25519"
+
+msgid "dlg.newident.keytype.rsa"
+msgstr "RSA (2048-bit)"
+
+msgid "heading.prefs.sync"
+msgstr "Sincr"
+
+msgid "prefs.sync"
+msgstr "Sincr activada:"
+
+msgid "prefs.sync.info"
+msgstr ""
+"Cífranse todos os datos antes de subilos e gárdanse cifrados no servidor. O "
+"servidor non pode descifrar os datos. Sincronízanse os axustes específicos "
+"para os sitios gemini pero outros axustes non."
+
+msgid "prefs.sync.interval.manual"
+msgstr "Nunca"
+
+msgid "prefs.sync.status"
+msgstr "Estado:"
+
+msgid "prefs.scope.all"
+msgstr "Todos os protocolos"
+
+msgid "prefs.scope.custom.layout"
+msgstr "Usar disposición propia para %s:"
+
+msgid "prefs.scope.custom.style"
+msgstr "Usar estilo propio para %s:"
+
+msgid "prefs.scope.site.typography"
+msgstr "Usa tipografía propia para sitio:"
+
+msgid "prefs.scope.site.layout"
+msgstr "Usa disposición propia para sitio:"
+
+msgid "prefs.scope.site.theme"
+msgstr "Usa decorado propio para sitio:"
+
+msgid "prefs.scope.site.content"
+msgstr "Usa axustes do contido propios para sitio:"
+
+msgid "prefs.promptposition.inline"
+msgstr "En liña"
+
+msgid "prefs.promptposition.top"
+msgstr "Arriba"
+
+msgid "prefs.promptposition.bottom"
+msgstr "Abaixo"
+
+msgid "prefs.pageturn"
+msgstr "Cambio de páxina:"
+
+msgid "prefs.pageview"
+msgstr "Paxinación:"
+
+msgid "prefs.trackpadspeed"
+msgstr "Velocidade da área táctil:"
+
+msgid "prefs.webvariant.desktop"
+msgstr "Escritorio"
+
+msgid "prefs.webvariant.tablet"
+msgstr "Tableta"
+
+msgid "prefs.webvariant.phone"
+msgstr "Teléfono"
+
+msgid "prefs.squarecorners"
+msgstr "Cantos cadrados:"
+
+msgid "prefs.pagetheme.light"
+msgstr "Paxinación en claro:"
+
+# Paginated mode uses the regular document theme.
+msgid "prefs.doctheme.name.none"
+msgstr "Ningunha"
+
+msgid "prefs.hyphenate"
+msgstr "Guionización:"
+
+msgid "justify.never"
+msgstr "Nunca"
+
+msgid "justify.pagesonly"
+msgstr "Só páxinas"
+
+msgid "justify.always"
+msgstr "Sempre"
+
+msgid "hint.relay.url"
+msgstr "wss://hostname/wisp/"
+
+msgid "error.certverify.fp"
+msgstr "Impresión dixital do servidor:"
+
+msgid "gempub.cover.openshelf"
+msgstr "Abrir desde estante"
+
+# Heading on the contents page of a book made from a single page. Followed by a link to the page's original URL.
+msgid "gempub.page.source"
+msgstr "Orixe"
+
+msgid "gempub.page.contents"
+msgstr "Índice dos contidos"
+
+msgid "link.copy.gemtext"
+msgstr "Copiar ligazón como gemtext"
+
+msgid "feeds.tinylog.notfound"
+msgstr ""
+"Esta entrada do tinylog é descoñecida. Pode que fose retirada do tinylog, ou "
+"que se tivese retirado a subscrición."
+
+msgid "feeds.tinylog.unavailable"
+msgstr "Non están dispoñibles os contidos deste tinylog."
+
+msgid "dlg.subscribeall.type"
+msgstr "Tipo de canle:"
+
+msgid "dlg.newident.selfsign"
+msgstr "Creando un certificado autoasinado."
+
+msgid "dlg.newident.keytype"
+msgstr "Sinatura:"
+
+msgid "dlg.feed.type.tinylog"
+msgstr "Tinylog"
+
+msgid "prefs.doctheme.name.paper"
+msgstr "Papel"
+
+msgid "dlg.confirm.bookmarks.multidelete"
+msgstr ""
+"Algúns dos cartafoles seleccionados conteñen marcadores. Tes certeza de "
+"querer eliminalos todos?"
+
+msgid "hint.filter.bindings"
+msgstr "claves a filtrar"
+
+msgid "ident.syncing"
+msgstr "Utilizada para sincronizar"
+
+msgid "ident.misfin"
+msgstr "Certificado misfin"
+
+msgid "ident.expired"
+msgstr "Caducado"
+
+# Submenu with the list of identities in the view toolbar's identity menu.
+msgid "viewtools.ident.pin"
+msgstr "Fixar nesta pestana"
+
+msgid "sidebar.empty.bookmarks"
+msgstr "Sen marcadores"
+
+msgid "sidebar.empty.trash"
+msgstr "Nada no lixo"
+
+msgid "sidebar.empty.feeds"
+msgstr "Sen canles"
+
+msgid "sidebar.empty.subs"
+msgstr "Sen subscricións"
+
+msgid "sidebar.empty.links"
+msgstr "Sen ligazóns"
+
+# Page Information for content received via a proxy server.
+msgid "pageinfo.proxy"
+msgstr "Recibido vía mandatario:"
+
+msgid "pageinfo.proxy.cert.status"
+msgstr "Estado do certificado do mandatario:"
+
+msgid "heading.sitespec.site"
+msgstr "Sitio"
+
+msgid "sitespec.titantoken"
+msgstr "Token para subidas Titan:"
+
+msgid "sitespec.reset"
+msgstr "Restablecer ao predeterminado do sitio"
+
+# Followed by a number: the position of the tab, counting from the left sidebar to the right one.
+msgid "keys.sidebar.tab"
+msgstr "Pestana da barra lateral"
+
+msgid "heading.book.save"
+msgstr "Gardar no estante"
+
+msgid "dlg.book.save.unsupported"
+msgstr "Só se poden engadir ao estante páxinas gemtext e libros gempub."
+
+msgid "dlg.book.save.error"
+msgstr "Non se puido gardar o libro no estante."
+
+msgid "heading.book.saved"
+msgstr "Gardado no estante"
+
+# The placeholder is the name of a protocol, for example "Gemini".
+msgid "prefs.scope.custom.typography"
+msgstr "Usar letra propia para %s:"
+
+# Web version: an empty proxy setting means the proxy built into the relay server is used.
+msgid "hint.proxy.relay"
+msgstr "mandatario incluído no repetidor"
