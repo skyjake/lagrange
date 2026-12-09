@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-01-25 09:20+0000\n"
-"PO-Revision-Date: 2026-12-09 08:01+0000\n"
+"PO-Revision-Date: 2026-12-10 01:52+0000\n"
 "Last-Translator: josé m. <correoxm@disroot.org>\n"
 "Language-Team: Galician <http://weblate.skyjake.fi/projects/lagrange/ui/gl/>"
 "\n"
@@ -3755,3 +3755,127 @@ msgstr "Usar letra propia para %s:"
 # Web version: an empty proxy setting means the proxy built into the relay server is used.
 msgid "hint.proxy.relay"
 msgstr "mandatario incluído no repetidor"
+
+msgid "sync.identity.notes"
+msgstr "Utilizada para sincronizar os datos da usuaria entre dispositivos"
+
+msgid "sync.error.timeout"
+msgstr "O servidor de sincronización non respondeu a tempo."
+
+msgid "sync.error.servercert"
+msgstr "O servidor de sincronización non utiliza unha clave Ed25519."
+
+msgid "sync.status.never"
+msgstr "Sen sincronizar"
+
+msgid "sync.status.pending"
+msgstr "cambios pendentes"
+
+msgid "sync.error.untrusted"
+msgstr "Non se estableceu confianza no certificado do servidor."
+
+msgid "sync.error.expired"
+msgstr "O certificado do servidor para sincronización está caducado."
+
+msgid "sync.error.response"
+msgstr "Resposta non válida do servidor de sincronización."
+
+msgid "sync.error.decrypt"
+msgstr ""
+"Non se puideron descifrar os datos sincronizados. Comproba que utilizas a "
+"mesma identidade de sincronización en todos os dispositivos."
+
+msgid "sync.error.encrypt"
+msgstr "Non se puideron descifrar os datos."
+
+msgid "sync.error.editoropen"
+msgstr "Fecha o editor dos marcadores e axustes do sitio antes de sincronizar."
+
+msgid "sync.error.newidentity"
+msgstr "Non se puido crear a identidade."
+
+msgid "dlg.sync.untrusted.changed"
+msgstr ""
+"O certificado do servidor para a sincronización non coincide co que tiñas "
+"establecida a confianza. Isto é de agardar se substituíron o certificado, "
+"pero tamén pode significar que alguén está interceptando a conexión."
+
+msgid "sync.status.setup"
+msgstr ""
+"É necesario un servidor e unha identidade Ed25519 (a mesma en todos os "
+"dispositivos)."
+
+msgid "sync.status.running"
+msgstr "Sincronizando…"
+
+msgid "sync.status.last"
+msgstr "Sincronizado"
+
+msgid "sync.status.generation"
+msgstr "xen."
+
+msgid "sync.status.pending.types"
+msgstr "pendentes:"
+
+msgid "sync.status.error"
+msgstr "Erro:"
+
+msgid "sync.status.recent.running"
+msgstr "sincronizando…"
+
+msgid "sync.busy.bookmarks"
+msgstr ""
+"O marcadores non se poden editar mentras se sincronizan. Agarda e volve "
+"intentalo."
+
+msgid "sync.busy.sitespec"
+msgstr ""
+"Os axustes do sitio non se poden editar mentras se sincronizan. Agarda e "
+"volve intentalo."
+
+msgid "sync.identity.name"
+msgstr "Identidade para sincronizar"
+
+msgid "heading.sync.newidentity"
+msgstr "Nova identidade para sincronizar"
+
+msgid "dlg.sync.newidentity"
+msgstr "Escribe un nome para a nova identidade."
+
+msgid "dlg.sync.newidentity.info"
+msgstr ""
+"Tes que ter unha identidade para sincronización compartida entre os teus "
+"dispositivos. Os dispositivos con diferentes identidades de sincronización "
+"non se sincronizan entre eles. Podes xestionar a identidades para "
+"sincronización no panel lateral. É recomendable usalas só para sincronizar, "
+"non para os accesos noutros dispositivos. A identidade usa unha clave "
+"Ed25519."
+
+msgid "sync.error.closed"
+msgstr "O servidor de sincronización fechou a conexión sen responder."
+
+msgid "sync.error.server"
+msgstr "O servidor de sincronización respondeu:"
+
+msgid "sync.error.rollback"
+msgstr ""
+"O servidor ten datos máis antigos que os deste dispositivo. Desactiva e "
+"volve a activar a sincronización para volver a comezar."
+
+msgid "sync.error.busy"
+msgstr "Os datos no servidor seguen cambiando. Inténtao máis tarde."
+
+msgid "sync.error.identity"
+msgstr "Falta a identidade para sincronización ou non usa unha clave Ed25519."
+
+msgid "dlg.sync.fp.trusted"
+msgstr "Impresión dixital de confianza:"
+
+msgid "dlg.sync.copyfp"
+msgstr "Copiar a impresión dixital do servidor"
+
+msgid "dlg.sync.fp.server"
+msgstr "Impresión dixital do servidor:"
+
+msgid "sync.status.recent"
+msgstr "Recente:"
