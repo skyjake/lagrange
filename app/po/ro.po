@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
-"PO-Revision-Date: 2026-05-14 18:04+0000\n"
+"PO-Revision-Date: 2026-12-18 11:44+0000\n"
 "Last-Translator: Sava Alexandru Stefan <savaalexandrustefan@gmail.com>\n"
 "Language-Team: Romanian <http://weblate.skyjake.fi/projects/lagrange/ui/ro/>"
 "\n"
@@ -541,3 +541,17 @@ msgstr "Servicii"
 
 msgid "menu.sidebar.configure"
 msgstr "Configurează…"
+
+msgid "macos.menu.hide"
+msgstr "Ascunde Lagrange"
+
+msgid "macos.menu.hideothers"
+msgstr "Ascunde altele"
+
+# Saves the current page or Gempub book to the bookshelf in the Book sidebar.
+msgid "menu.save.books"
+msgstr "Salvează în Bibliotecă"
+
+# Opens a dialog for choosing where to save the file.
+msgid "menu.save.as"
+msgstr "Salvează ca…"
