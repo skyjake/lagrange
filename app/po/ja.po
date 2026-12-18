@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-01-21 09:41+0000\n"
-"PO-Revision-Date: 2026-11-19 05:47+0000\n"
+"PO-Revision-Date: 2026-12-05 07:57+0000\n"
 "Last-Translator: jan Talun <maow6004@gmail.com>\n"
 "Language-Team: Japanese <http://weblate.skyjake.fi/projects/lagrange/ui/ja/>"
 "\n"
@@ -319,7 +319,7 @@ msgid "lang.ru"
 msgstr "ロシア語"
 
 msgid "media.untitled.image"
-msgstr "画像"
+msgstr "写真"
 
 msgid "media.untitled.audio"
 msgstr "音声"
@@ -511,7 +511,7 @@ msgid "upload.port"
 msgstr "ポート…"
 
 msgid "prefs.editor.highlight"
-msgstr "Syntax highlight:"
+msgstr "シンタックスハイライト:"
 
 msgid "keys.back"
 msgstr "戻る"
@@ -575,7 +575,7 @@ msgid_plural "feeds.list.counts.n"
 msgstr[0] "%u フィードに %%s を含めて購読します。\n"
 
 msgid "feeds.list.refreshtime.now"
-msgstr "最近の更新はたった今行われました。"
+msgstr "たった今更新されました。"
 
 msgid "fontpack.meta.disabled"
 msgstr ", 無効"
@@ -607,7 +607,7 @@ msgid_plural "num.fonts.n"
 msgstr[0] "%u フォント"
 
 msgid "keys.findtext"
-msgstr "ページのテキスト検索"
+msgstr "ページ内検索"
 
 msgid "history.clear"
 msgstr "履歴のクリア…"
@@ -709,7 +709,7 @@ msgstr "フィード一覧"
 
 #, c-format
 msgid "feeds.list.refreshtime"
-msgstr "最新の更新は %s 行われました。"
+msgstr "%s に更新されました。"
 
 msgid "prefs.theme.black"
 msgstr "黒"
@@ -1146,7 +1146,7 @@ msgid "keys.scroll.down"
 msgstr "下へスクロール"
 
 msgid "keys.root"
-msgstr "Capsule ルートへ"
+msgstr "カプセルのルートへ"
 
 msgid "keys.bookmark.add"
 msgstr "ブックマークの追加"
@@ -1286,8 +1286,8 @@ msgstr "検索"
 
 msgid "userdata.help"
 msgstr ""
-"ユーザーデータアーカイブには、書き出しされた閲覧履歴、身分証明、ブックマーク、テキストスニペット、サイト固有の設定、信頼できるサーバー証明書の識別情報が含"
-"まれています。バックアップとして保存し、デバイス間でデータを転送するために使用できます。"
+"ユーザーデータアーカイブには、書き出しされた閲覧履歴、ID、ブックマーク、テキストスニペット、サイト固有の設定、信頼できるサーバー証明書の識別情報が含まれ"
+"ています。バックアップとして保存し、デバイス間でデータを転送するために使用できます。"
 
 msgid "menu.aboutpages"
 msgstr "ページについて"
@@ -1450,7 +1450,7 @@ msgstr "ファイル"
 
 # A language choice in the Translation dialog.
 msgid "lang.eo"
-msgstr "エスペラント語"
+msgstr "エスペラント"
 
 # A language choice in the Translation dialog.
 msgid "lang.fi"
@@ -1469,7 +1469,7 @@ msgid "dlg.newident.email"
 msgstr "メール:"
 
 msgid "dlg.newident.userid"
-msgstr "ユーザー 身分証明:"
+msgstr "ユーザー ID:"
 
 msgid "heading.bookmark.add"
 msgstr "ブックマークを追加"
@@ -1583,10 +1583,10 @@ msgid "link.side.newtab"
 msgstr "もう片方の新しいタブでリンクを開く"
 
 msgid "menu.title.identity"
-msgstr "身分証明"
+msgstr "ID"
 
 msgid "sidebar.identities"
-msgstr "身分証明"
+msgstr "ID"
 
 msgid "toolbar.outline"
 msgstr "ページの目次"
@@ -1600,7 +1600,7 @@ msgstr "フィード更新間隔:"
 
 #, c-format
 msgid "dlg.confirm.ident.delete"
-msgstr "証明書や秘密鍵ファイルを含む身分証明 %s\"%s\"%s を削除してよろしいですか？"
+msgstr "証明書や秘密鍵ファイルを含むID %s\"%s\"%s を削除してよろしいですか？"
 
 msgid "heading.certimport.pasted"
 msgstr "クリップボードから貼り付け"
@@ -1668,7 +1668,7 @@ msgstr "期限有効"
 
 # Active identity toolbar menu.
 msgid "menu.hide.identities"
-msgstr "身分証明の非表示"
+msgstr "ID を隠す"
 
 msgid "link.side"
 msgstr "もう片方でリンクを開く"
@@ -1681,7 +1681,7 @@ msgid "dlg.autoreload"
 msgstr "このタブの自動更新間隔を選択します。"
 
 msgid "menu.identity.notactive"
-msgstr "有効な身分証明はありません"
+msgstr "有効な ID はありません"
 
 msgid "link.noproxy"
 msgstr "プロキシなしで開く"
@@ -1697,7 +1697,7 @@ msgid "heading.upload.misfin"
 msgstr "Misfin メッセージの送信"
 
 msgid "heading.upload.misfin.noident"
-msgstr "Misfin 身分証明なし"
+msgstr "Misfin ID なし"
 
 msgid "dlg.upload.misfin.noident"
 msgstr "メッセージを送信するにはまず Misfin 証明書をインポートする必要があります。"
@@ -1709,7 +1709,7 @@ msgid "misfin.success"
 msgstr "メッセージは正常に送信されました。"
 
 msgid "heading.ident.delete"
-msgstr "身分証明の削除"
+msgstr "IDの削除"
 
 msgid "menu.upload.delete.confirm"
 msgstr "本当にすべてを削除します (元に戻せません)"
@@ -1721,7 +1721,7 @@ msgid "dlg.certwarn.title"
 msgstr "セキュリティ問題"
 
 msgid "heading.certimport"
-msgstr "身分証明のインポート"
+msgstr "ID のインポート"
 
 msgid "dlg.newident.commonname"
 msgstr "コモンネーム:"
@@ -1742,7 +1742,7 @@ msgid "bookmark.export.format.tags"
 msgstr "タグはレベル2の見出しで定義されます。"
 
 msgid "dlg.bookmark.identity"
-msgstr "ピン留めされた身分証明:"
+msgstr "ピン留めされた ID:"
 
 msgid "heading.prefs.appearance"
 msgstr "外観"
@@ -1784,16 +1784,16 @@ msgid "ident.stopuse.all"
 msgstr "常時使用の停止"
 
 msgid "heading.ident.use"
-msgstr "身分証明の使用"
+msgstr "ID の用途"
 
 msgid "menu.edit.notes"
 msgstr "メモの編集…"
 
 msgid "heading.ident.notes"
-msgstr "身分証明のメモ"
+msgstr "ID のメモ"
 
 msgid "dlg.cert.fingerprint"
-msgstr "Fingerprint"
+msgstr "識別情報"
 
 #, c-format
 msgid "dlg.import.found"
@@ -1801,7 +1801,7 @@ msgid_plural "dlg.import.found.n"
 msgstr[0] "ページに %d ヶ所新しいリンクが見つかりました。"
 
 msgid "dlg.upload.id.default"
-msgstr "デフォルトの身分証明"
+msgstr "デフォルトの ID"
 
 msgid "dlg.newident.scope.none"
 msgstr "未使用"
@@ -1838,10 +1838,10 @@ msgid "dlg.certimport.notfound"
 msgstr "証明書や秘密鍵は見つかりませんでした。"
 
 msgid "ident.delete"
-msgstr "身分証明の削除…"
+msgstr "IDの削除…"
 
 msgid "dlg.cert.trust"
-msgstr "信頼"
+msgstr "信頼する"
 
 msgid "glyphfinder.results.empty"
 msgstr "申し訳ありませんが、一致するフォントパックは見つかりませんでした。"
@@ -1886,7 +1886,7 @@ msgid "error.proxyverify"
 msgstr "プロキシは信頼できません"
 
 msgid "import.userdata.idents"
-msgstr "身分証明:"
+msgstr "ID:"
 
 msgid "import.userdata.trusted"
 msgstr "信頼済み証明書:"
@@ -1946,7 +1946,7 @@ msgstr "不明なステータスコード"
 
 # Used in the View menu on macOS. Shows sidebar and switches sidebar tab.
 msgid "menu.show.identities"
-msgstr "身分証明を表示"
+msgstr "ID を表示"
 
 msgid "dlg.certimport.nokey"
 msgstr "秘密鍵なし"
@@ -1955,10 +1955,10 @@ msgid "link.hint.audio"
 msgstr "音声"
 
 msgid "menu.identity.newdomain"
-msgstr "ドメインの新しい身分証明…"
+msgstr "ドメインの新しい ID…"
 
 msgid "dlg.newident.create"
-msgstr "身分証明の作成"
+msgstr "ID の作成"
 
 # This label should be fairly short so it fits in a button in the sidebar.
 msgid "sidebar.action.feeds.markallread"
@@ -1980,7 +1980,7 @@ msgid "heading.prefs.widelayout"
 msgstr "ワイドレイアウト"
 
 msgid "menu.identity.new"
-msgstr "新たな身分証明…"
+msgstr "新たな ID…"
 
 msgid "ident.using"
 msgstr "このページで使用"
@@ -2017,7 +2017,7 @@ msgid "ident.stopuse"
 msgstr "このページの使用を停止"
 
 msgid "ident.fingerprint"
-msgstr "SHA-256 Fingerprint をコピー"
+msgstr "SHA-256 識別情報をコピー"
 
 msgid "sidebar.empty.unread"
 msgstr "未読エントリなし"
@@ -2069,7 +2069,7 @@ msgid "menu.input.precedingline"
 msgstr "前行の貼り付け"
 
 msgid "dlg.ident.delete"
-msgstr "身分証明とファイルを削除"
+msgstr "ID とファイルを削除"
 
 msgid "heading.unsub"
 msgstr "購読解除"
@@ -2078,7 +2078,7 @@ msgid "pageinfo.cert.status"
 msgstr "証明書の状態:"
 
 msgid "pageinfo.cert.ca.verified"
-msgstr "CA によって検証済"
+msgstr "CA によって検証済み"
 
 msgid "sitespec.palette"
 msgstr "テーマパレットシード:"
@@ -2087,7 +2087,7 @@ msgid "keys.menubar.focus"
 msgstr "メニューバーのフォーカス"
 
 msgid "keys.identmenu"
-msgstr "身分証明メニューを開く"
+msgstr "ID メニューを開く"
 
 #, c-format
 msgid "dlg.input.prompt"
@@ -2130,10 +2130,10 @@ msgstr "各リンクはブックマークを表します。"
 
 # Interpret as "Results from identitites..."
 msgid "heading.lookup.identities"
-msgstr "身分証明"
+msgstr "ID"
 
 msgid "upload.id"
-msgstr "身分証明:"
+msgstr "ID:"
 
 msgid "heading.upload.id"
 msgstr "資格"
@@ -2211,7 +2211,7 @@ msgid "prefs.retainwindow"
 msgstr "ウィンドウ位置の保存:"
 
 msgid "prefs.sideicon"
-msgstr "左端 Capsule アイコン:"
+msgstr "スクロール時の左側のアイコン:"
 
 msgid "prefs.doctheme.name.colorfullight"
 msgstr "カラフルライト"
@@ -2229,7 +2229,7 @@ msgid "prefs.imagestyle"
 msgstr "画像の色付け:"
 
 msgid "prefs.gopher.gemstyle"
-msgstr "自動検出した Gopher のメニュースタイル:"
+msgstr "Gopher のメニュースタイルを自動検出:"
 
 msgid "prefs.linespacing"
 msgstr "行間隔:"
@@ -2259,7 +2259,7 @@ msgid "keys.feeds.showall"
 msgstr "サイドバー: すべてのフィードエントリーを表示"
 
 msgid "heading.newident"
-msgstr "新しい身分証明"
+msgstr "新しい ID"
 
 msgid "error.badresource.msg"
 msgstr "要求されたリソースは存在しません。"
@@ -2298,7 +2298,7 @@ msgid "menu.paste.snippet"
 msgstr "スニペットの貼り付け"
 
 msgid "menu.snippet.add"
-msgstr "Selection からのスニペット…"
+msgstr "選択範囲からスニペットを作成…"
 
 msgid "error.badresource"
 msgstr "リソースが無効です"
@@ -2322,7 +2322,7 @@ msgid "error.badheader"
 msgstr "見出しが無効です"
 
 msgid "menu.identities"
-msgstr "身分証明の管理"
+msgstr "ID の管理"
 
 msgid "menu.bookmark.addtofolder"
 msgstr "フォルダにブックマークを追加:"
@@ -2366,7 +2366,7 @@ msgid "dlg.ident.notes"
 msgstr "%s に関するメモ:"
 
 msgid "sidebar.empty.idents"
-msgstr "身分証明なし"
+msgstr "ID なし"
 
 msgid "heading.sitespec"
 msgstr "サイト固有の設定"
@@ -2425,9 +2425,7 @@ msgid "gempub.cover.aboutbook"
 msgstr "この本について"
 
 msgid "bookmark.export.taginfo"
-msgstr ""
-"このリストでは、各見出しはブックマークタグを表します。タグ付きブックマークのみがリストされています。複数のタグを持つブックマークは、各タグの下で繰り返され"
-"ます。"
+msgstr "このリストでの各見出しはブックマークのタグです。タグ付きのブックマークのみが表示され、複数タグがある場合は各タグの下に繰り返されます。"
 
 msgid "bookmark.export.format.otherlines"
 msgstr ""
@@ -2686,8 +2684,8 @@ msgstr "証明書が無効です"
 
 msgid "error.ansi.msg"
 msgstr ""
-"このページは正しく表示されない場合があります。 ANSI エスケープシーケンスを使用してテキストをスタイルします。テキストは部分的にのみサポートされていま"
-"す。ターミナルエミュレーターを使用して表示することができます。"
+"テキスト装飾用の ANSI エスケープシーケンスに一部しか対応していないため、このページは正しく表示されない可能性があります。正しく表示するには、ターミナ"
+"ルエミュレーターをお使いください。"
 
 msgid "error.glyphs"
 msgstr "文字種の不足"
@@ -2735,7 +2733,7 @@ msgid "misfin.failure"
 msgstr "メッセージの送信中にエラーが発生しました。"
 
 msgid "misfin.needcert"
-msgstr "Misfin 証明書を提供して、自分自身の身分証明をする必要があります。"
+msgstr "Misfin 証明書を提供して、自分自身のIDをする必要があります。"
 
 msgid "misfin.unauth"
 msgstr "この受信者にメッセージを送信することは許可されていません。"
@@ -2815,7 +2813,7 @@ msgid "prefs.quote.italic"
 msgstr "引用文のの斜体:"
 
 msgid "prefs.gamepad"
-msgstr "ゲームパッドの有効:"
+msgstr "ゲームパッドを有効化:"
 
 msgid "prefs.socks"
 msgstr "プロキシの有効:"
@@ -2999,7 +2997,7 @@ msgid "sync.identity.notes"
 msgstr "デバイス間でユーザーデータを同期するために使用されます"
 
 msgid "sync.error.decrypt"
-msgstr "同期されたデータを復号できませんでした。すべてのデバイスで同じ同期身分証明が使われているか確認してください。"
+msgstr "同期されたデータを復号できませんでした。すべてのデバイスで同じ同期 ID が使われているか確認してください。"
 
 msgid "gempub.page.contents"
 msgstr "目次"
@@ -3030,10 +3028,10 @@ msgid "heading.prefs.sync"
 msgstr "同期"
 
 msgid "prefs.sync"
-msgstr "同期が有効:"
+msgstr "同期:"
 
 msgid "prefs.sync.identity"
-msgstr "身分証明:"
+msgstr "ID:"
 
 msgid "prefs.sync.identity.none"
 msgstr "なし"
@@ -3042,7 +3040,7 @@ msgid "prefs.sync.interval"
 msgstr "間隔:"
 
 msgid "prefs.sync.newidentity"
-msgstr "新しい同期身分証明"
+msgstr "新しい同期 ID"
 
 msgid "prefs.sync.now"
 msgstr "今すぐ同期"
@@ -3473,7 +3471,7 @@ msgid "heading.sync.failed"
 msgstr "同期に失敗しました"
 
 msgid "sync.status.setup"
-msgstr "サーバーと Ed25519 身分証明 (すべてのデバイスで同じもの) が必要です。"
+msgstr "サーバーと Ed25519 ID (すべてのデバイスで同じもの) が必要です。"
 
 msgid "sync.error.untrusted"
 msgstr "同期サーバーの証明書が信頼されていません。"
@@ -3491,10 +3489,10 @@ msgid "prefs.thickscroll"
 msgstr "太いスクロールバー:"
 
 msgid "prefs.pagetheme.dark"
-msgstr "ページ分けされたダーク:"
+msgstr "ページ分割時のダーク:"
 
 msgid "heading.sync.newidentity"
-msgstr "新しい同期身分証明"
+msgstr "新しい同期 ID"
 
 msgid "sync.error.servercert"
 msgstr "同期サーバーの証明書に Ed25519 鍵が使用されていません。"
@@ -3509,10 +3507,10 @@ msgid "sync.error.editoropen"
 msgstr "同期の前に、ブックマークエディタとサイト設定を閉じてください。"
 
 msgid "sync.error.identity"
-msgstr "同期身分証明が見つからないか、指定された形式 (Ed25519 鍵) になっていません。"
+msgstr "同期 ID が見つからないか、指定された形式 (Ed25519 鍵) になっていません。"
 
 msgid "sync.error.newidentity"
-msgstr "身分証明を作成できませんでした。"
+msgstr "ID を作成できませんでした。"
 
 msgid "dlg.newident.keytype.rsa"
 msgstr "RSA (2048ビット)"
@@ -3586,8 +3584,8 @@ msgstr "世代"
 
 msgid "dlg.sync.newidentity.info"
 msgstr ""
-"同期するデバイス間では、同じ同期身分証明を共有する必要があります。異なる同期身分証明のデバイス同士は同期されません。同期身分証明は \"身分証明\" "
-"サイドバーで管理できます。同期身分証明は他の用途には使用しないことが推奨されます。この身分証明には Ed25519 鍵が使用されています。"
+"同期するデバイス間では、同じ同期 ID を共有してください。(異なる同期 ID のデバイス同士は同期されません。) 同期 ID は \"ID\" "
+"サイドバーで管理できます。同期 ID は他の用途には使用しないことが推奨されます。(この ID には Ed25519 鍵が使用されています。)"
 
 msgid "sync.error.timeout"
 msgstr "同期サーバーが時間内に応答しませんでした。"
@@ -3740,7 +3738,7 @@ msgid "prefs.promptposition"
 msgstr "入力プロンプトの位置:"
 
 msgid "prefs.pagetheme.light"
-msgstr "ページ分けされたライト:"
+msgstr "ページ分割時のライト:"
 
 msgid "error.certverify.fp"
 msgstr "サーバーの識別情報:"
@@ -3758,10 +3756,10 @@ msgid "sync.status.error"
 msgstr "エラー:"
 
 msgid "sync.identity.name"
-msgstr "身分証明を同期"
+msgstr "ID を同期"
 
 msgid "dlg.sync.newidentity"
-msgstr "新しい同期身分証明の名前を入力してください。"
+msgstr "新しい同期 ID の名前を入力してください。"
 
 msgid "sync.error.expired"
 msgstr "同期サーバーの証明書の有効期限が切れています。"

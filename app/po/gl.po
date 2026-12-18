@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-01-25 09:20+0000\n"
-"PO-Revision-Date: 2026-03-12 05:58+0000\n"
+"PO-Revision-Date: 2026-12-10 01:52+0000\n"
 "Last-Translator: josé m. <correoxm@disroot.org>\n"
 "Language-Team: Galician <http://weblate.skyjake.fi/projects/lagrange/ui/gl/>"
 "\n"
@@ -43,7 +43,7 @@ msgstr[0] "%d minuto"
 msgstr[1] "%d minutos"
 
 msgid "link.newtab"
-msgstr "Abrir ligazón nunha Nova lapela"
+msgstr "Abrir ligazón nunha nova pestana"
 
 msgid "link.browser"
 msgstr "Abrir ligazón no Navegador por defecto"
@@ -139,7 +139,7 @@ msgid "prefs.doctheme.dark"
 msgstr "Decorado escuro:"
 
 msgid "prefs.boldlink"
-msgstr "Ligazóns resaltadas:"
+msgstr "Ligazóns con letra grosa:"
 
 msgid "prefs.linewidth.normal"
 msgstr "Normal"
@@ -166,7 +166,7 @@ msgstr "Imaxe"
 
 # Inline download status message.
 msgid "media.download.warnclose"
-msgstr "A descarga será cancelada se pechas esta lapela."
+msgstr "Vaise cancelar a descarga se fechas esta pestana."
 
 # Inline download status message.
 msgid "media.download.complete"
@@ -262,19 +262,19 @@ msgid "menu.title.help"
 msgstr "Axuda"
 
 msgid "menu.newtab"
-msgstr "Nova lapela"
+msgstr "Nova pestana"
 
 msgid "menu.closetab"
-msgstr "Pechar lapela"
+msgstr "Fechar pestana"
 
 msgid "menu.closetab.other"
-msgstr "Pechar outras lapelas"
+msgstr "Fechar outras pestanas"
 
 msgid "menu.closetab.left"
-msgstr "Pechar as lapelas á esquerda"
+msgstr "Fechar as pestanas á esquerda"
 
 msgid "menu.duptab"
-msgstr "Duplicar lapela"
+msgstr "Duplicar pestana"
 
 msgid "menu.split.merge"
 msgstr "Fusionar"
@@ -329,7 +329,7 @@ msgid "menu.view.split"
 msgstr "Vista dividida"
 
 msgid "menu.bookmarks.list"
-msgstr "Lista de tódolos marcadores"
+msgstr "Lista con todos os marcadores"
 
 msgid "macos.menu.bookmarks.list"
 msgstr "Lista Todos"
@@ -534,10 +534,10 @@ msgid "feeds.refresh"
 msgstr "Actualizar Canles"
 
 msgid "menu.opentab"
-msgstr "Abrir en Nova lapela"
+msgstr "Abrir en nova pestana"
 
 msgid "menu.opentab.background"
-msgstr "Abrir na Lapela en segundo plano"
+msgstr "Abrir nunha pestana en segundo plano"
 
 msgid "menu.openfile"
 msgstr "Abrir ficheiro…"
@@ -745,7 +745,7 @@ msgid "heading.autoreload"
 msgstr "Auto-Recarga"
 
 msgid "dlg.autoreload"
-msgstr "Elixe o intervalo para a auto-recarga nesta lapela."
+msgstr "Elixe o intervalo para a auto-recarga nesta pestana."
 
 msgid "reload.never"
 msgstr "Nunca"
@@ -760,13 +760,13 @@ msgstr[0] "%d hora"
 msgstr[1] "%d horas"
 
 msgid "link.newtab.background"
-msgstr "Abrir ligazón en Lapela en segundo plano"
+msgstr "Abrir ligazón nunha lapela en segundo plano"
 
 msgid "link.side"
 msgstr "Abrir ligazón ao carón"
 
 msgid "link.side.newtab"
-msgstr "Abrir ligazón en Nova lapela ao carón"
+msgstr "Abrir ligazón nunha nova lapela a carón"
 
 msgid "link.noproxy"
 msgstr "Abrir sen Proxy"
@@ -1158,10 +1158,10 @@ msgid "prefs.pinsplit.none"
 msgstr "Nada"
 
 msgid "prefs.pinsplit.left"
-msgstr "Lapela esquerda"
+msgstr "Pestana esquerda"
 
 msgid "prefs.pinsplit.right"
-msgstr "Lapela dereita"
+msgstr "Pestana dereita"
 
 msgid "prefs.smoothscroll"
 msgstr "Desprazamento suave:"
@@ -1319,7 +1319,7 @@ msgid "archive.exit"
 msgstr "Saír do arquivo"
 
 msgid "doc.pre.nocaption"
-msgstr "Texto sen formato sen lenda"
+msgstr "Texto plano sen descrición"
 
 msgid "media.untitled.audio"
 msgstr "Audio"
@@ -1348,7 +1348,7 @@ msgid "menu.title.identity"
 msgstr "Identidade"
 
 msgid "menu.closetab.right"
-msgstr "Pechar as lapelas á dereita"
+msgstr "Fechar as pestanas á dereita"
 
 msgid "menu.pageinfo"
 msgstr "Mostrar información da páxina"
@@ -1419,7 +1419,7 @@ msgid "keys.subscribe"
 msgstr "Subscríbete á páxina"
 
 msgid "keys.tab.close.other"
-msgstr "Pechar outras lapelas"
+msgstr "Fechar outras pestanas"
 
 msgid "keys.upload"
 msgstr "Subir con Titan"
@@ -1533,16 +1533,16 @@ msgid "keys.fullscreen"
 msgstr "Activar modo pantalla completa"
 
 msgid "keys.tab.new"
-msgstr "Nova lapela"
+msgstr "Nova pestana"
 
 msgid "keys.tab.close"
-msgstr "Pechar lapela"
+msgstr "Fechar pestana"
 
 msgid "keys.tab.prev"
-msgstr "Lapela anterior"
+msgstr "Pestana anterior"
 
 msgid "keys.tab.next"
-msgstr "Lapela seguinte"
+msgstr "Pestana seguinte"
 
 msgid "keys.split.menu"
 msgstr "Establecer modo vista separada"
@@ -1595,7 +1595,7 @@ msgid "keys.link.homerow"
 msgstr "Abrir ligazón vía teclas fila de inicio"
 
 msgid "keys.link.homerow.newtab"
-msgstr "Abrir ligazón en nova lapela vía teclas fila de inicio"
+msgstr "Abrir ligazón en nova pestana vía teclas fila de inicio"
 
 msgid "keys.link.homerow.hover"
 msgstr "Porse enriba da ligazón vía teclas da fila de inicio"
@@ -2013,7 +2013,7 @@ msgstr "Mostrar tipografías instaladas"
 
 msgid "truetype.help"
 msgstr ""
-"Lagrange intenta cargar tódolos ficheiros individuais TrueType que están "
+"Lagrange intenta cargar todos os ficheiros individuais TrueType que están "
 "copiados no directorio de tipografías da usuaria."
 
 msgid "truetype.help.installed"
@@ -2219,7 +2219,7 @@ msgid "sitespec.ansi"
 msgstr "Avisos de escape ANSI:"
 
 msgid "prefs.tabwidth"
-msgstr "Ancho da lapela:"
+msgstr "Ancho da pestana:"
 
 msgid "keys.input.precedingline"
 msgstr "Axuda: Pegar a liña precedente"
@@ -2228,15 +2228,15 @@ msgid "menu.paste.go"
 msgstr "Pegar e Ir"
 
 msgid "prefs.retaintabs"
-msgstr "Restablecer lapelas ao inicio:"
+msgstr "Restablecer pestanas ao inicio:"
 
 msgid "heading.archive.userdata"
-msgstr "Arquivo con Datos da usuaria"
+msgstr "Arquivo cos datos da usuaria"
 
 msgid "userdata.help"
 msgstr ""
-"Os arquivos con datos da usuaria conteñen o historial de navegación, "
-"identidades, marcadores, anacos de texto, axustes específicos das webs, "
+"Os arquivos con datos da persoa usuaria conteñen o historial de navegación, "
+"identidades, marcadores, extractos de texto, axustes específicos das webs, "
 "impresións dixitais ou certificados de confianza dos servidores. Pódense "
 "gardar como copias de apoio ou usalos para transferir os datos entre "
 "dispositivos."
@@ -2257,7 +2257,7 @@ msgid "heading.bookmark.editfolder"
 msgstr "Editar Cartafol"
 
 msgid "prefs.bottomtabbar"
-msgstr "Lapelas abaixo"
+msgstr "Pestanas abaixo"
 
 msgid "prefs.justify"
 msgstr "Xustificar:"
@@ -2380,10 +2380,10 @@ msgstr ""
 "Información."
 
 msgid "prefs.evensplit"
-msgstr "Separar lapelas equitativamente:"
+msgstr "Separar pestanas equitativamente:"
 
 msgid "menu.reopentab"
-msgstr "Volver abrir última lapela pechada"
+msgstr "Volver abrir última pestana fechada"
 
 msgid "menu.viewformat.plain"
 msgstr "Ver como Texto plano"
@@ -2407,7 +2407,7 @@ msgid "heading.prefs.user"
 msgstr "Datos da usuaria"
 
 msgid "menu.folder.opentab"
-msgstr "Abrir en Nova lapela"
+msgstr "Abrir en novas pestanas"
 
 msgid "hint.dlg.bookmark.tags"
 msgstr "termos separados por espazos"
@@ -2437,13 +2437,13 @@ msgid "dlg.newident.scope.dir"
 msgstr "Directorio actual"
 
 msgid "menu.tab.next"
-msgstr "Mostrar Lapela seguinte"
+msgstr "Mostrar pestana seguinte"
 
 msgid "menu.tab.prev"
-msgstr "Mostrar Lapela anterior"
+msgstr "Mostrar pestana anterior"
 
 msgid "menu.movetab.left"
-msgstr "Mover Lapela á esquerda"
+msgstr "Mover pestana á esquerda"
 
 msgid "heading.prefs.appearance"
 msgstr "Aparencia"
@@ -2458,13 +2458,13 @@ msgid "menu.title.window"
 msgstr "Xanela"
 
 msgid "menu.movetab.right"
-msgstr "Mover Lapela á dereita"
+msgstr "Mover pestana á dereita"
 
 msgid "menu.movetab.split"
-msgstr "Mover Lapela ao outro lado"
+msgstr "Mover pestana ao outro lado"
 
 msgid "menu.movetab.newwindow"
-msgstr "Mover Lapela a unha Nova xanela"
+msgstr "Mover pestana a unha nova xanela"
 
 msgid "menu.window.min"
 msgstr "Minimizar"
@@ -2577,7 +2577,7 @@ msgid "menu.unfoldall"
 msgstr "Despregar Todo"
 
 msgid "menu.userdata"
-msgstr "Datos da Usuaria"
+msgstr "Datos da usuaria"
 
 msgid "menu.paste.snippet"
 msgstr "Pegar Texto"
@@ -3019,3 +3019,863 @@ msgstr "Contrasinal:"
 
 msgid "prefs.gamepad.cancel"
 msgstr "Cancelar"
+
+msgid "heading.sync.untrusted"
+msgstr "Servidor para sincronizar non confiable"
+
+#, c-format
+msgid "dlg.confirm.unsub.multi"
+msgid_plural "dlg.confirm.unsub.multi.n"
+msgstr[0] "Retirar a subscrición a %u canle?"
+msgstr[1] "Retirar a subscrición a %u canles?"
+
+#, c-format
+msgid "sidebar.feeds.updated.days"
+msgid_plural "sidebar.feeds.updated.days.n"
+msgstr[0] "Actualizado hai %d día"
+msgstr[1] "Actualizado hai %d días"
+
+msgid "heading.sync"
+msgstr "Sincr"
+
+msgid "dlg.sync.untrusted.unknown"
+msgstr "O certificado do servidor non é válido para o seu enderezo."
+
+#, c-format
+msgid "dlg.subscribeall.add"
+msgid_plural "dlg.subscribeall.add.n"
+msgstr[0] "%sSubscribir"
+msgstr[1] "%sSubscribise a %d canles"
+
+msgid "ident.expiry.years"
+msgid_plural "ident.expiry.years.n"
+msgstr[0] "Caduca en %zu ano"
+msgstr[1] "Caduca en %zu anos"
+
+#, c-format
+msgid "dlg.subscribeall.found"
+msgid_plural "dlg.subscribeall.found.n"
+msgstr[0] ""
+"Atopouse o URL dunha nova canle na páxina. Vaise engadir a un novo cartafol "
+"de marcador."
+msgstr[1] ""
+"Atopáronse %d novos URL de canles na páxina. Vanse engadir a un novo cartafo "
+"de marcador."
+
+msgid "heading.sync.failed"
+msgstr "Fallou a sincronización"
+
+msgid "dlg.sync.untrusted.check"
+msgstr ""
+"Confía no certificado do servidor se a súa impresión dixital coincide coa "
+"dada pola administración do servidor."
+
+msgid "sync.status.off"
+msgstr "Off"
+
+# Used in the View menu. Shows the sidebar with the bookshelf.
+msgid "menu.show.books"
+msgstr "Mostrar libros"
+
+# %s is the name of a user-configured external tool.
+msgid "dlg.tool.failed"
+msgstr "\"%s\" non produciu un contido válido para esta páxina."
+
+# Deletes the local copy of a book but keeps it on the shelf so it can be downloaded again.
+msgid "book.removedownload"
+msgstr "Retirar a descarga"
+
+# Replaces "Read All" when there are no unread entries. Should be fairly short.
+msgid "sidebar.action.feeds.refresh"
+msgstr "Actualizar"
+
+msgid "sidebar.action.books.recent"
+msgstr "Máis recente"
+
+# Subscriptions with the most feed entries first.
+msgid "sidebar.action.subs.entries"
+msgstr "Con máis entradas"
+
+# Button at the bottom of the Reader tab for viewing the older feed entry (next by descending time order).
+msgid "reader.next"
+msgstr "Entrada máis antiga"
+
+# Button at the bottom of the Reader tab. Shows the Feeds sidebar.
+msgid "reader.showfeeds"
+msgstr "Mostrar canles"
+
+msgid "macos.menu.hide"
+msgstr "Ocultar Lagrange"
+
+msgid "menu.reference"
+msgstr "Referencia técnica"
+
+msgid "menu.protocols"
+msgstr "Info sobre o protocolo"
+
+msgid "menu.licenses"
+msgstr "Licenzas de código aberto"
+
+# Page footer in paginated view mode: current page and number of pages.
+#, c-format
+msgid "doc.page.number"
+msgstr "Páxina %d de %d"
+
+# Page footer in a book: current page, number of pages, current chapter, number of chapters.
+#, c-format
+msgid "doc.page.chapter"
+msgstr "Páxina %d de %d • Capítulo %d de %d"
+
+# Page footer in a single-page chapter of a book: current chapter, number of chapters.
+#, c-format
+msgid "doc.chapter.number"
+msgstr "Capítulo %d de %d"
+
+# Arguments: author, timestamp.
+msgid "feeds.tinylog.wrote"
+msgstr "%s escribiu o %s:"
+
+msgid "macos.menu.hideothers"
+msgstr "Ocultar outros"
+
+msgid "macos.menu.showall"
+msgstr "Mostrar todo"
+
+msgid "macos.menu.services"
+msgstr "Servizos"
+
+# Opens a dialog for choosing where to save the file.
+msgid "menu.save.as"
+msgstr "Gardar como…"
+
+# Saves the current page or Gempub book to the bookshelf in the Book sidebar.
+msgid "menu.save.books"
+msgstr "Gardar no estante"
+
+msgid "menu.trash.restore"
+msgstr "Restablecer"
+
+msgid "menu.trash.empty"
+msgstr "Baleirar lixo"
+
+msgid "menu.sync.now"
+msgstr "Sincr agora"
+
+msgid "menu.sync.configure"
+msgstr "Configurar sincr…"
+
+msgid "menu.sitespec"
+msgstr "Axustes do sitio…"
+
+msgid "menu.aboutweb"
+msgstr "Lagrange na web"
+
+msgid "heading.tool.failed"
+msgstr "Fallou a ferramenta"
+
+msgid "menu.page.subscribeall"
+msgstr "Subscribirse a todo…"
+
+msgid "menu.tool.unwrap"
+msgstr "Despregar párrafos"
+
+# Sidebar mode that shows bookshelf and the cover and index page of the current Gempub book.
+msgid "sidebar.gempub"
+msgstr "Libros"
+
+msgid "sidebar.gempub.cover"
+msgstr "Portada"
+
+msgid "sidebar.gempub.index"
+msgstr "Contidos"
+
+# Sidebar tab listing the books saved locally.
+msgid "sidebar.gempub.shelf"
+msgstr "Estante"
+
+msgid "sidebar.empty.books"
+msgstr "Sen libros"
+
+msgid "book.delete"
+msgstr "Eliminar libro"
+
+msgid "heading.book.delete"
+msgstr "Eliminar libro"
+
+msgid "dlg.confirm.book.delete"
+msgstr "Queres retirar \"%s\" do estante? A posición de lectura mantense."
+
+msgid "dlg.book.delete"
+msgstr "Retirar"
+
+msgid "heading.book.removedownload"
+msgstr "Retirar a descarga"
+
+msgid "dlg.confirm.book.removedownload"
+msgstr ""
+"Queres eliminar a copia local de \"%s\"? O libro permanece no estante e pode "
+"volver a descargarse."
+
+msgid "dlg.book.removedownload"
+msgstr "Eliminar"
+
+# Copies the URL where the book was downloaded from.
+msgid "book.copysource"
+msgstr "Copiar URL da orixe"
+
+# Downloads the book again from its source URL, replacing the local copy.
+msgid "book.redownload"
+msgstr "Volver descargar"
+
+msgid "sidebar.action.bookmarks.showtrash"
+msgstr "Lixo"
+
+msgid "status.sync"
+msgstr "Sincronizando"
+
+# strftime() format string. Date of the feed entry shown in the Reader tab banner.
+# %d is the day of month without zero padding.
+msgid "banner.feedentry.date"
+msgstr "%A, %B %d, %Y"
+
+msgid "menu.openfolder"
+msgstr "Abrir cartafol…"
+
+# Label before the dropdown that selects the order of books, identities, or subscriptions.
+msgid "sidebar.action.sort"
+msgstr "Orde:"
+
+msgid "sidebar.action.books.title"
+msgstr "Título"
+
+msgid "sidebar.action.books.author"
+msgstr "Autoría"
+
+msgid "sidebar.action.subs.name"
+msgstr "Nome"
+
+msgid "sidebar.action.subs.recent"
+msgstr "Máis recente"
+
+msgid "sidebar.action.subs.leastrecent"
+msgstr "Máis antigo"
+
+msgid "sidebar.action.ident.name"
+msgstr "Nome"
+
+# Identities are listed in the order chosen by the user, by dragging.
+msgid "sidebar.action.ident.manual"
+msgstr "Manual"
+
+# Time since the latest feed refresh, shown at the top of the Feeds sidebar.
+msgid "sidebar.feeds.updated.now"
+msgstr "Actualizouse agora"
+
+#, c-format
+msgid "sidebar.feeds.updated.min"
+msgstr "Actualizouse hai %d minuto"
+
+#, c-format
+msgid "sidebar.feeds.updated.hours"
+msgstr "Actualizouse hai %d h %d min"
+
+msgid "menu.opencurrent"
+msgstr "Abrir na pestana actual"
+
+# Button at the bottom of the Reader tab for viewing the newer feed entry (previous by descending time order).
+msgid "reader.prev"
+msgstr "Entrada máis recente"
+
+msgid "banner.tinylogentry.date"
+msgstr "%A, %B %d, %Y ás %H:%M"
+
+msgid "feeds.markallread.confirm"
+msgstr "Marcar todas as entradas como lidas?"
+
+msgid "menu.multi.opentab.background"
+msgstr "Abrir en pestanas en segundo plano"
+
+msgid "menu.multi.copyurls"
+msgstr "Copiar URLs"
+
+msgid "menu.multi.forgeturls"
+msgstr "Esquecer URLs"
+
+msgid "menu.multi.closetabs"
+msgstr "Fechar pestanas"
+
+msgid "menu.multi.bookmarks.delete"
+msgstr "Eliminar marcadores"
+
+msgid "hint.sync.server"
+msgstr "gemini://sync.skyjake.fi:1966"
+
+msgid "prefs.sync.interval"
+msgstr "Periodicidade:"
+
+msgid "prefs.scope"
+msgstr "Aplica a:"
+
+msgid "prefs.scope.site.style"
+msgstr "Usa estilo propio para sitio:"
+
+msgid "prefs.pageturn.none"
+msgstr "Ningún"
+
+msgid "prefs.pageturn.scroll"
+msgstr "Desprazar"
+
+msgid "prefs.pageturn.curl"
+msgstr "Virar"
+
+msgid "prefs.hideviewtools"
+msgstr "Ocultar ferramentas de visualización:"
+
+msgid "prefs.webvariant"
+msgstr "IU web:"
+
+# Which protocols should the monospace body font by applied with.
+msgid "prefs.mono.doc"
+msgstr "Corpo monoespazo:"
+
+# Public key that identifies this browser to a custom relay.
+msgid "prefs.relay.key"
+msgstr "Clave pública:"
+
+msgid "keys.group.navigation"
+msgstr "Navegación"
+
+msgid "keys.group.scroll"
+msgstr "Desprazamento"
+
+msgid "keys.group.links"
+msgstr "Ligazóns"
+
+msgid "keys.group.view"
+msgstr "Ver"
+
+msgid "keys.group.tabs"
+msgstr "Pestanas"
+
+msgid "keys.group.ui"
+msgstr "Interface"
+
+msgid "keys.group.other"
+msgstr "Outros"
+
+msgid "prefs.boldlink.help"
+msgstr ""
+"As ligazóns non visitadas son máis grosas nas cores da páxina seleccionada ("
+"escuro ou claro)."
+
+msgid "prefs.font.coloremoji"
+msgstr "Cor das emoticonas:"
+
+msgid "prefs.tinylogsize"
+msgstr "Tamaño memoria tobo tinylog:"
+
+msgid "heading.storage.unavailable"
+msgstr "Almacenaxe non dispoñible"
+
+msgid "dlg.storage.unavailable"
+msgstr ""
+"Este navegador non permiteu a Lagrange usar a almacenaxe persistente. Non se "
+"vai gardar nada despois de fechar a páxina."
+
+msgid "keys.group.page"
+msgstr "Páxina"
+
+msgid "keys.group.split"
+msgstr "Vista separada"
+
+msgid "keys.group.bookmarks"
+msgstr "Marcadores e Canles"
+
+msgid "ident.use.domain"
+msgstr "Usar neste dominio"
+
+msgid "prefs.promptposition"
+msgstr "Posición do cadro para escribir texto:"
+
+msgid "prefs.sidebar.reset"
+msgstr "Restablecer predeterminados"
+
+msgid "prefs.sync.server"
+msgstr "Servidor:"
+
+msgid "prefs.sync.identity"
+msgstr "Identidade:"
+
+msgid "prefs.sync.identity.none"
+msgstr "Ningunha"
+
+msgid "prefs.sync.newidentity"
+msgstr "Nova identidade sincr"
+
+msgid "prefs.sync.now"
+msgstr "Sincr agora"
+
+# Web version: server that relays network connections.
+msgid "heading.prefs.relay"
+msgstr "Repetidor WebSocket"
+
+msgid "prefs.thickscroll"
+msgstr "Barras de desprazamento anchas:"
+
+msgid "heading.prefs.typography"
+msgstr "Tipografías"
+
+msgid "prefs.scope.custom.theme"
+msgstr "Usar decorado propio para %s:"
+
+msgid "heading.prefs.toolbars"
+msgstr "Barras de ferramentas"
+
+msgid "prefs.releasenotes"
+msgstr "Mostrar notas da versión:"
+
+msgid "prefs.pagetheme.dark"
+msgstr "Paxinación en escuro:"
+
+msgid "prefs.doctheme.name.arboreal"
+msgstr "Arbóreo"
+
+msgid "prefs.doctheme.name.ember"
+msgstr "Ascua"
+
+msgid "prefs.quotes"
+msgstr "Citas"
+
+msgid "prefs.relay.url"
+msgstr "Repetidor persoal:"
+
+msgid "prefs.relay.user"
+msgstr "Identificador:"
+
+msgid "prefs.relay.password"
+msgstr "Contrasinal:"
+
+msgid "prefs.socks"
+msgstr "Mandatario activado:"
+
+msgid "dlg.book.saved"
+msgstr "Puxemos \"%s\" no estante."
+
+msgid "dlg.book.open"
+msgstr "Abrir libro"
+
+msgid "heading.book.exists"
+msgstr "O libro xa está gardado"
+
+msgid "dlg.book.exists"
+msgstr ""
+"Xa hai unha copia diferente de \"%s\" no estante. Queres sobrescribilo con "
+"esta versión?"
+
+msgid "heading.book.synced"
+msgstr "Sincronizouse a posición de lectura"
+
+# %d is a chapter number.
+msgid "dlg.book.synced"
+msgstr ""
+"Este libro ten unha posición de lectura máis recente noutro dos teus "
+"dispositivos, no capítulo %d."
+
+msgid "dlg.book.synced.frontmatter"
+msgstr ""
+"Este libro ten unha posición de lectura máis recente noutro dispositivo, ao "
+"principio do libro."
+
+msgid "dlg.book.synced.jump"
+msgstr "Ir á posición sincronizada"
+
+msgid "heading.book.newedition"
+msgstr "Actualización dispoñible"
+
+# %s is the book's title.
+msgid "dlg.book.newedition"
+msgstr "Descargouse unha versión máis recente de \"%s\" noutro dispositivo."
+
+msgid "dlg.book.newedition.update"
+msgstr "Actualizar"
+
+msgid "dlg.book.overwrite"
+msgstr "Sobrescribir"
+
+msgid "heading.subscribeall"
+msgstr "Subscribirse a todo"
+
+msgid "dlg.subscribeall.type.auto"
+msgstr "Autodetectar"
+
+msgid "dlg.subscribeall.notfound"
+msgstr "Non hai novos URL gemini nesta páxina aos que subscribirse."
+
+# Short form of an auto-reload interval in minutes.
+#, c-format
+msgid "reload.short.minutes"
+msgstr "%dm"
+
+# Short form of an auto-reload interval in hours.
+#, c-format
+msgid "reload.short.hours"
+msgstr "%dh"
+
+# Short form of a daily auto-reload interval.
+msgid "reload.short.day"
+msgstr "1d"
+
+msgid "menu.copy.filepath"
+msgstr "Copiar ruta ao ficheiro"
+
+msgid "menu.copyresponse"
+msgstr "Copiar ligazón de resposta"
+
+msgid "import.userdata.books"
+msgstr "Posicións de lectura:"
+
+msgid "dlg.userdata.newer"
+msgstr "Todo (manter máis recente)"
+
+# File type filter in the Import User Data file dialog.
+msgid "filter.zip"
+msgstr "Arquivo ZIP"
+
+msgid "dlg.newident.keytype.ecdsa"
+msgstr "ECDSA (P-256)"
+
+msgid "dlg.newident.keytype.ed25519"
+msgstr "Ed25519"
+
+msgid "dlg.newident.keytype.rsa"
+msgstr "RSA (2048-bit)"
+
+msgid "heading.prefs.sync"
+msgstr "Sincr"
+
+msgid "prefs.sync"
+msgstr "Sincr activada:"
+
+msgid "prefs.sync.info"
+msgstr ""
+"Cífranse todos os datos antes de subilos e gárdanse cifrados no servidor. O "
+"servidor non pode descifrar os datos. Sincronízanse os axustes específicos "
+"para os sitios gemini pero outros axustes non."
+
+msgid "prefs.sync.interval.manual"
+msgstr "Nunca"
+
+msgid "prefs.sync.status"
+msgstr "Estado:"
+
+msgid "prefs.scope.all"
+msgstr "Todos os protocolos"
+
+msgid "prefs.scope.custom.layout"
+msgstr "Usar disposición propia para %s:"
+
+msgid "prefs.scope.custom.style"
+msgstr "Usar estilo propio para %s:"
+
+msgid "prefs.scope.site.typography"
+msgstr "Usa tipografía propia para sitio:"
+
+msgid "prefs.scope.site.layout"
+msgstr "Usa disposición propia para sitio:"
+
+msgid "prefs.scope.site.theme"
+msgstr "Usa decorado propio para sitio:"
+
+msgid "prefs.scope.site.content"
+msgstr "Usa axustes do contido propios para sitio:"
+
+msgid "prefs.promptposition.inline"
+msgstr "En liña"
+
+msgid "prefs.promptposition.top"
+msgstr "Arriba"
+
+msgid "prefs.promptposition.bottom"
+msgstr "Abaixo"
+
+msgid "prefs.pageturn"
+msgstr "Cambio de páxina:"
+
+msgid "prefs.pageview"
+msgstr "Paxinación:"
+
+msgid "prefs.trackpadspeed"
+msgstr "Velocidade da área táctil:"
+
+msgid "prefs.webvariant.desktop"
+msgstr "Escritorio"
+
+msgid "prefs.webvariant.tablet"
+msgstr "Tableta"
+
+msgid "prefs.webvariant.phone"
+msgstr "Teléfono"
+
+msgid "prefs.squarecorners"
+msgstr "Cantos cadrados:"
+
+msgid "prefs.pagetheme.light"
+msgstr "Paxinación en claro:"
+
+# Paginated mode uses the regular document theme.
+msgid "prefs.doctheme.name.none"
+msgstr "Ningunha"
+
+msgid "prefs.hyphenate"
+msgstr "Guionización:"
+
+msgid "justify.never"
+msgstr "Nunca"
+
+msgid "justify.pagesonly"
+msgstr "Só páxinas"
+
+msgid "justify.always"
+msgstr "Sempre"
+
+msgid "hint.relay.url"
+msgstr "wss://hostname/wisp/"
+
+msgid "error.certverify.fp"
+msgstr "Impresión dixital do servidor:"
+
+msgid "gempub.cover.openshelf"
+msgstr "Abrir desde estante"
+
+# Heading on the contents page of a book made from a single page. Followed by a link to the page's original URL.
+msgid "gempub.page.source"
+msgstr "Orixe"
+
+msgid "gempub.page.contents"
+msgstr "Índice dos contidos"
+
+msgid "link.copy.gemtext"
+msgstr "Copiar ligazón como gemtext"
+
+msgid "feeds.tinylog.notfound"
+msgstr ""
+"Esta entrada do tinylog é descoñecida. Pode que fose retirada do tinylog, ou "
+"que se tivese retirado a subscrición."
+
+msgid "feeds.tinylog.unavailable"
+msgstr "Non están dispoñibles os contidos deste tinylog."
+
+msgid "dlg.subscribeall.type"
+msgstr "Tipo de canle:"
+
+msgid "dlg.newident.selfsign"
+msgstr "Creando un certificado autoasinado."
+
+msgid "dlg.newident.keytype"
+msgstr "Sinatura:"
+
+msgid "dlg.feed.type.tinylog"
+msgstr "Tinylog"
+
+msgid "prefs.doctheme.name.paper"
+msgstr "Papel"
+
+msgid "dlg.confirm.bookmarks.multidelete"
+msgstr ""
+"Algúns dos cartafoles seleccionados conteñen marcadores. Tes certeza de "
+"querer eliminalos todos?"
+
+msgid "hint.filter.bindings"
+msgstr "claves a filtrar"
+
+msgid "ident.syncing"
+msgstr "Utilizada para sincronizar"
+
+msgid "ident.misfin"
+msgstr "Certificado misfin"
+
+msgid "ident.expired"
+msgstr "Caducado"
+
+# Submenu with the list of identities in the view toolbar's identity menu.
+msgid "viewtools.ident.pin"
+msgstr "Fixar nesta pestana"
+
+msgid "sidebar.empty.bookmarks"
+msgstr "Sen marcadores"
+
+msgid "sidebar.empty.trash"
+msgstr "Nada no lixo"
+
+msgid "sidebar.empty.feeds"
+msgstr "Sen canles"
+
+msgid "sidebar.empty.subs"
+msgstr "Sen subscricións"
+
+msgid "sidebar.empty.links"
+msgstr "Sen ligazóns"
+
+# Page Information for content received via a proxy server.
+msgid "pageinfo.proxy"
+msgstr "Recibido vía mandatario:"
+
+msgid "pageinfo.proxy.cert.status"
+msgstr "Estado do certificado do mandatario:"
+
+msgid "heading.sitespec.site"
+msgstr "Sitio"
+
+msgid "sitespec.titantoken"
+msgstr "Token para subidas Titan:"
+
+msgid "sitespec.reset"
+msgstr "Restablecer ao predeterminado do sitio"
+
+# Followed by a number: the position of the tab, counting from the left sidebar to the right one.
+msgid "keys.sidebar.tab"
+msgstr "Pestana da barra lateral"
+
+msgid "heading.book.save"
+msgstr "Gardar no estante"
+
+msgid "dlg.book.save.unsupported"
+msgstr "Só se poden engadir ao estante páxinas gemtext e libros gempub."
+
+msgid "dlg.book.save.error"
+msgstr "Non se puido gardar o libro no estante."
+
+msgid "heading.book.saved"
+msgstr "Gardado no estante"
+
+# The placeholder is the name of a protocol, for example "Gemini".
+msgid "prefs.scope.custom.typography"
+msgstr "Usar letra propia para %s:"
+
+# Web version: an empty proxy setting means the proxy built into the relay server is used.
+msgid "hint.proxy.relay"
+msgstr "mandatario incluído no repetidor"
+
+msgid "sync.identity.notes"
+msgstr "Utilizada para sincronizar os datos da usuaria entre dispositivos"
+
+msgid "sync.error.timeout"
+msgstr "O servidor de sincronización non respondeu a tempo."
+
+msgid "sync.error.servercert"
+msgstr "O servidor de sincronización non utiliza unha clave Ed25519."
+
+msgid "sync.status.never"
+msgstr "Sen sincronizar"
+
+msgid "sync.status.pending"
+msgstr "cambios pendentes"
+
+msgid "sync.error.untrusted"
+msgstr "Non se estableceu confianza no certificado do servidor."
+
+msgid "sync.error.expired"
+msgstr "O certificado do servidor para sincronización está caducado."
+
+msgid "sync.error.response"
+msgstr "Resposta non válida do servidor de sincronización."
+
+msgid "sync.error.decrypt"
+msgstr ""
+"Non se puideron descifrar os datos sincronizados. Comproba que utilizas a "
+"mesma identidade de sincronización en todos os dispositivos."
+
+msgid "sync.error.encrypt"
+msgstr "Non se puideron descifrar os datos."
+
+msgid "sync.error.editoropen"
+msgstr "Fecha o editor dos marcadores e axustes do sitio antes de sincronizar."
+
+msgid "sync.error.newidentity"
+msgstr "Non se puido crear a identidade."
+
+msgid "dlg.sync.untrusted.changed"
+msgstr ""
+"O certificado do servidor para a sincronización non coincide co que tiñas "
+"establecida a confianza. Isto é de agardar se substituíron o certificado, "
+"pero tamén pode significar que alguén está interceptando a conexión."
+
+msgid "sync.status.setup"
+msgstr ""
+"É necesario un servidor e unha identidade Ed25519 (a mesma en todos os "
+"dispositivos)."
+
+msgid "sync.status.running"
+msgstr "Sincronizando…"
+
+msgid "sync.status.last"
+msgstr "Sincronizado"
+
+msgid "sync.status.generation"
+msgstr "xen."
+
+msgid "sync.status.pending.types"
+msgstr "pendentes:"
+
+msgid "sync.status.error"
+msgstr "Erro:"
+
+msgid "sync.status.recent.running"
+msgstr "sincronizando…"
+
+msgid "sync.busy.bookmarks"
+msgstr ""
+"O marcadores non se poden editar mentras se sincronizan. Agarda e volve "
+"intentalo."
+
+msgid "sync.busy.sitespec"
+msgstr ""
+"Os axustes do sitio non se poden editar mentras se sincronizan. Agarda e "
+"volve intentalo."
+
+msgid "sync.identity.name"
+msgstr "Identidade para sincronizar"
+
+msgid "heading.sync.newidentity"
+msgstr "Nova identidade para sincronizar"
+
+msgid "dlg.sync.newidentity"
+msgstr "Escribe un nome para a nova identidade."
+
+msgid "dlg.sync.newidentity.info"
+msgstr ""
+"Tes que ter unha identidade para sincronización compartida entre os teus "
+"dispositivos. Os dispositivos con diferentes identidades de sincronización "
+"non se sincronizan entre eles. Podes xestionar a identidades para "
+"sincronización no panel lateral. É recomendable usalas só para sincronizar, "
+"non para os accesos noutros dispositivos. A identidade usa unha clave "
+"Ed25519."
+
+msgid "sync.error.closed"
+msgstr "O servidor de sincronización fechou a conexión sen responder."
+
+msgid "sync.error.server"
+msgstr "O servidor de sincronización respondeu:"
+
+msgid "sync.error.rollback"
+msgstr ""
+"O servidor ten datos máis antigos que os deste dispositivo. Desactiva e "
+"volve a activar a sincronización para volver a comezar."
+
+msgid "sync.error.busy"
+msgstr "Os datos no servidor seguen cambiando. Inténtao máis tarde."
+
+msgid "sync.error.identity"
+msgstr "Falta a identidade para sincronización ou non usa unha clave Ed25519."
+
+msgid "dlg.sync.fp.trusted"
+msgstr "Impresión dixital de confianza:"
+
+msgid "dlg.sync.copyfp"
+msgstr "Copiar a impresión dixital do servidor"
+
+msgid "dlg.sync.fp.server"
+msgstr "Impresión dixital do servidor:"
+
+msgid "sync.status.recent"
+msgstr "Recente:"
