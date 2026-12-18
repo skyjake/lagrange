@@ -3,6 +3,7 @@
 ## 2.0.6
 * Auto-reload pauses while input is being entered. (Except with automatically opening prompts where the content is retained on reloads.)
 * macOS: Fixed Smol Emoji font not getting selected for drawing (with color emoji disabled).
+* Updated UI translations.
 
 ## 2.0.5
 * Fixed: Import may duplicate trashed bookmarks. Previously created duplicates are now removed.
