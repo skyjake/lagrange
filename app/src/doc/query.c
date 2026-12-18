@@ -54,6 +54,35 @@ static iGmDocument *ownerDoc_(const iQuery *d) {
     return ownerView_(d)->doc;
 }
 
+static const iString *absoluteLinkUrl_Query_(const iQuery *d, iGmLinkId linkId) {
+    const iString *linkUrl = linkUrl_GmDocument(ownerDoc_(d), linkId);
+    return linkUrl ? absoluteUrl_String(url_DocumentWidget(d->owner), linkUrl) : NULL;
+}
+
+static iBool isAutoOpening_Query_(const iString *absUrl) {
+    if (!absUrl || !isPromptUrl_SiteSpec(absUrl)) {
+        return iFalse;
+    }
+    iUrl url;
+    init_Url(&url, absUrl);
+    return isEmpty_Range(&url.query);
+}
+
+static iGmLinkId barLinkId_(const iWidget *bar) {
+    return (iGmLinkId) atoi(cstr_String(id_Widget(bar)) + 11); /* "inputpromptN" */
+}
+
+static iBool isLiveBar_(const iWidget *child) {
+    return startsWith_String(id_Widget(child), "inputprompt") &&
+           ~child->flags2 & deferredDraw_WidgetFlag2; /* not currently covered */
+}
+
+static void clearRetained_Query_(iQuery *d) {
+    clear_StringArray(&d->retainedUrls);
+    clear_StringArray(&d->retainedTexts);
+    clear_String(&d->retainedFocusUrl);
+}
+
 static iString *makeQueryUrl_(const iString *queryUrl, const iString *userEnteredText) {
     iString *url = copy_String(queryUrl);
     /* Remove the existing query string. */
@@ -319,9 +348,15 @@ void init_Query(iQuery *d) {
     d->owner = NULL;
     init_PtrArray(&d->outgoing);
     init_PtrArray(&d->covered);
+    init_StringArray(&d->retainedUrls);
+    init_StringArray(&d->retainedTexts);
+    init_String(&d->retainedFocusUrl);
 }
 
 void deinit_Query(iQuery *d) {
+    deinit_String(&d->retainedFocusUrl);
+    deinit_StringArray(&d->retainedTexts);
+    deinit_StringArray(&d->retainedUrls);
     deinit_PtrArray(&d->covered);
     deinit_PtrArray(&d->outgoing);
 }
@@ -334,11 +369,32 @@ iWidget *findBar_Query(const iQuery *d, iGmLinkId linkId) {
     return findChild_Widget(ownerWidget_(d), format_CStr("inputprompt%u", linkId));
 }
 
+iBool hasUnrestorable_Query(const iQuery *d) {
+    iConstForEach(ObjectList, i, children_Widget(ownerWidget_(d))) {
+        const iWidget *child = i.object;
+        if (isLiveBar_(child) &&
+            !isAutoOpening_Query_(absoluteLinkUrl_Query_(d, barLinkId_(child)))) {
+            return iTrue;
+        }
+    }
+    return iFalse;
+}
+
 void destroyAll_Query(iQuery *d) {
+    clearRetained_Query_(d);
+    const iWidget *focus = focus_Widget();
     iForEach(ObjectList, i, children_Widget(ownerWidget_(d))) {
         iWidget *child = i.object;
-        if (startsWith_String(id_Widget(child), "inputprompt") &&
-            ~child->flags2 & deferredDraw_WidgetFlag2) { /* skip a currently covered bar */
+        if (isLiveBar_(child)) {
+            const iString *absUrl = absoluteLinkUrl_Query_(d, barLinkId_(child));
+            if (isAutoOpening_Query_(absUrl)) {
+                pushBack_StringArray(&d->retainedUrls, absUrl);
+                pushBack_StringArray(&d->retainedTexts,
+                                     rawText_InputWidget(findChild_Widget(child, "input")));
+                if (focus && hasParent_Widget(focus, child)) {
+                    set_String(&d->retainedFocusUrl, absUrl);
+                }
+            }
             destroy_Widget(child);
         }
     }
@@ -533,7 +589,7 @@ void drawCovered_Query(const iQuery *d, const iRect *clipBounds) {
     drawClipped_Query_(&d->covered, clipBounds);
 }
 
-void showForPromptUrls_Query(iQuery *d) {
+void showForPromptUrls_Query(iQuery *d, iBool isReload) {
     /* Links marked "Assume This URL Requires Input" show their prompt immediately, not just
        after a click, avoiding a layout jump. Only applies when prompts can be inline. */
     if (deviceType_App() == desktop_AppDeviceType &&
@@ -541,20 +597,32 @@ void showForPromptUrls_Query(iQuery *d) {
         iGmDocument *doc = ownerDoc_(d);
         iBool     didAny      = iFalse;
         iGmLinkId firstLinkId = 0;
+        iGmLinkId focusLinkId = 0;
         for (size_t linkId = 1; ; linkId++) {
-            const iString *linkUrl = linkUrl_GmDocument(doc, linkId);
-            if (!linkUrl) break;
-            const iString *absUrl = absoluteUrl_String(url_DocumentWidget(d->owner), linkUrl);
-            if (!isPromptUrl_SiteSpec(absUrl)) {
-                continue;
-            }
-            iUrl url;
-            init_Url(&url, absUrl);
-            if (!isEmpty_Range(&url.query) ||
+            if (!linkUrl_GmDocument(doc, linkId)) break;
+            const iString *absUrl = absoluteLinkUrl_Query_(d, linkId);
+            if (!isAutoOpening_Query_(absUrl) ||
                 findLinkInputPrompt_Media(media_GmDocument(doc), linkId).type) {
                 continue; /* already has a query, or already created (e.g. restored from cache) */
             }
-            create_Query(d, (iGmLinkId) linkId, absUrl, iFalse, NULL);
+            iWidget *bar = create_Query(d, (iGmLinkId) linkId, absUrl, iFalse, NULL);
+            if (isReload) {
+                for (size_t i = 0; i < size_StringArray(&d->retainedUrls); i++) {
+                    if (equal_String(constAt_StringArray(&d->retainedUrls, i), absUrl)) {
+                        setText_InputWidget(findChild_Widget(bar, "input"),
+                                            constAt_StringArray(&d->retainedTexts, i));
+                        arrange_Widget(bar);
+                        setInputPromptHeight_Media(
+                            media_GmDocument(doc),
+                            findLinkInputPrompt_Media(media_GmDocument(doc), linkId),
+                            height_Widget(bar));
+                        break;
+                    }
+                }
+                if (!focusLinkId && equal_String(&d->retainedFocusUrl, absUrl)) {
+                    focusLinkId = (iGmLinkId) linkId;
+                }
+            }
             if (!firstLinkId) {
                 firstLinkId = (iGmLinkId) linkId;
             }
@@ -562,6 +630,17 @@ void showForPromptUrls_Query(iQuery *d) {
         }
         if (didAny) {
             refreshAfterChange_Query(d);
+        }
+        if (isReload) {
+            /* Focus returns where it was, without selecting the text being edited. */
+            iWidget *bar = focusLinkId ? findBar_Query(d, focusLinkId) : NULL;
+            if (bar) {
+                iInputWidget *input = findChild_Widget(bar, "input");
+                setSelectAllOnFocus_InputWidget(input, iFalse);
+                setFocus_Widget(as_Widget(input));
+            }
+        }
+        else if (didAny) {
             /* Focus the first one only if it's in view -- otherwise it's as disorienting as
                the layout jump this feature avoids. */
             const iGmRun *run = findInputPromptRun_GmDocument(ownerDoc_(d), firstLinkId);
@@ -576,6 +655,7 @@ void showForPromptUrls_Query(iQuery *d) {
             }
         }
     }
+    clearRetained_Query_(d);
 }
 
 void resetAfterSwipe_Query(iQuery *d) {
@@ -661,7 +741,7 @@ iBool handleCommand_Query(iQuery *d, const char *cmd) {
     else if (equalWidget_Command(cmd, ownerWidget_(d), "valueinput.resized")) {
         iWidget *bar = as_Widget(pointer_Command(cmd));
         if (bar && startsWith_String(id_Widget(bar), "inputprompt")) {
-            const iGmLinkId linkId = (iGmLinkId) atoi(cstr_String(id_Widget(bar)) + 11);
+            const iGmLinkId linkId = barLinkId_(bar);
             iMediaId mediaId = findLinkInputPrompt_Media(media_GmDocument(ownerDoc_(d)), linkId);
             if (mediaId.type) {
                 setInputPromptHeight_Media(media_GmDocument(ownerDoc_(d)), mediaId, height_Widget(bar));
@@ -681,7 +761,7 @@ iBool handleCommand_Query(iQuery *d, const char *cmd) {
         }
         if (bar && document_App() == d->owner) {
             /* Focus should never be (partially or fully) outside the viewable area. */
-            ensureVisible_Query(d, (iGmLinkId) atoi(cstr_String(id_Widget(bar)) + 11));
+            ensureVisible_Query(d, barLinkId_(bar));
         }
         return iFalse;
     }

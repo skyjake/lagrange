@@ -831,6 +831,15 @@ static void allocView_DocumentWidget_(iDocumentWidget *d) {
     d->view->foundMark  = &d->foundMark;
 }
 
+static iBool hasUnrestorableInputPrompt_DocumentWidget_(iDocumentWidget *d) {
+    iConstForEach(ObjectList, i, children_Widget(as_Widget(d))) {
+        if (startsWith_String(id_Widget(i.object), "!document.input.submit")) { /* non-embedded */
+            return iTrue;
+        }
+    }
+    return hasUnrestorable_Query(d->query);
+}
+
 static void cancelInputPrompt_DocumentWidget_(iDocumentWidget *d) {
     iForEach(ObjectList, i, children_Widget(as_Widget(d))) {
         iWidget *child = i.object;
@@ -2181,7 +2190,7 @@ static iBool handleCommand_DocumentWidget_(iDocumentWidget *d, const char *cmd) 
     else if (equal_Command(cmd, "document.autoreload")) {
         /* Books are never reloaded automatically. */
         if (d->mod.reloadInterval && !isRequestOngoing_DocumentFetch(d->fetch) &&
-            !d->fetch->sourceGempub) {
+            !d->fetch->sourceGempub && !hasUnrestorableInputPrompt_DocumentWidget_(d)) {
             if (!isValid_Time(&d->fetch->sourceTime) || elapsedSeconds_Time(&d->fetch->sourceTime) >=
                     seconds_ReloadInterval(d->mod.reloadInterval)) {
                 notify_Widget(w, "document.reload");
