@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-01-21 09:41+0000\n"
-"PO-Revision-Date: 2026-12-05 07:57+0000\n"
+"PO-Revision-Date: 2026-12-20 00:57+0000\n"
 "Last-Translator: jan Talun <maow6004@gmail.com>\n"
 "Language-Team: Japanese <http://weblate.skyjake.fi/projects/lagrange/ui/ja/>"
 "\n"
@@ -1044,7 +1044,7 @@ msgid "prefs.gemtext.ansi.bg"
 msgstr "背景色"
 
 msgid "prefs.gemtext.ansi.fontstyle"
-msgstr "フォントスタイル:"
+msgstr "フォントスタイル"
 
 msgid "prefs.quoteicon.line"
 msgstr "縦線"
@@ -1538,7 +1538,7 @@ msgid "prefs.font.mono"
 msgstr "書式設定済み文章:"
 
 msgid "prefs.boldlink.visited"
-msgstr "訪問"
+msgstr "訪問済み"
 
 msgid "prefs.linewidth"
 msgstr "行の幅:"
@@ -1574,7 +1574,7 @@ msgid "collapse.notbydefault"
 msgstr "手動"
 
 msgid "collapse.always"
-msgstr "常に"
+msgstr "常時"
 
 msgid "prefs.centershort"
 msgstr "垂直中央寄せ:"
@@ -1880,7 +1880,7 @@ msgid "dlg.certimport.help"
 msgstr "PEM エンコードされた証明書および・または秘密鍵を貼り付けるか、ウィンドウに .crt・.key ファイルをドロップしてください。"
 
 msgid "prefs.bottomnavbar"
-msgstr "Nav バーを下に"
+msgstr "ナビゲーションバーを下に"
 
 msgid "error.proxyverify"
 msgstr "プロキシは信頼できません"
@@ -1903,7 +1903,7 @@ msgstr "すべて (重複は維持)"
 
 # Abbrevation: background-to-foreground
 msgid "prefs.imagestyle.bgfg"
-msgstr "背景から前景"
+msgstr "背景に合わせる"
 
 msgid "dlg.dismiss.warning"
 msgstr "警告を無視する"
@@ -2136,7 +2136,7 @@ msgid "upload.id"
 msgstr "ID:"
 
 msgid "heading.upload.id"
-msgstr "資格"
+msgstr "認証情報"
 
 msgid "hint.upload.token.long"
 msgstr "トークン — サーバーの指示を参照してください"
@@ -2226,7 +2226,7 @@ msgid "prefs.saturation"
 msgstr "彩度:"
 
 msgid "prefs.imagestyle"
-msgstr "画像の色付け:"
+msgstr "画像の着色:"
 
 msgid "prefs.gopher.gemstyle"
 msgstr "Gopher のメニュースタイルを自動検出:"
@@ -2441,7 +2441,7 @@ msgid "hint.upload.token"
 msgstr "サーバーの指示を参照してください"
 
 msgid "dlg.uploadport.msg"
-msgstr "この URL に使用するように Titan サーバーポートを設定します。ポートはサイト固有の構成に保存されます。"
+msgstr "この URL に使用する Titan サーバーのポートを設定します。ポートはサイト固有の構成に保存されます。"
 
 msgid "dlg.translate.pre"
 msgstr "書式設定済みテキストをスキップ:"
@@ -2810,7 +2810,7 @@ msgid "heading.prefs.gamepad"
 msgstr "ゲームパッド"
 
 msgid "prefs.quote.italic"
-msgstr "引用文のの斜体:"
+msgstr "引用文を斜体にする:"
 
 msgid "prefs.gamepad"
 msgstr "ゲームパッドを有効化:"
@@ -3543,7 +3543,7 @@ msgid "prefs.doctheme.name.arboreal"
 msgstr "樹木"
 
 msgid "justify.always"
-msgstr "常に"
+msgstr "常時"
 
 msgid "prefs.tinylogsize"
 msgstr "Tinylog のキャッシュサイズ:"
@@ -3756,7 +3756,7 @@ msgid "sync.status.error"
 msgstr "エラー:"
 
 msgid "sync.identity.name"
-msgstr "ID を同期"
+msgstr "同期 ID"
 
 msgid "dlg.sync.newidentity"
 msgstr "新しい同期 ID の名前を入力してください。"
