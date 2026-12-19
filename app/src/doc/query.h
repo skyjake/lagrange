@@ -24,6 +24,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include "../gmdocument.h"
 #include <the_Foundation/ptrarray.h>
+#include <the_Foundation/stringarray.h>
 #include <the_Foundation/rect.h>
 
 iDeclareType(DocumentView)
@@ -69,6 +70,9 @@ struct Impl_Query {
     iDocumentWidget *owner;
     iPtrArray        outgoing; /* bars of the outgoing document during a swipe */
     iPtrArray        covered;  /* bars covered by the outgoing view */
+    iStringArray     retainedUrls;  /* auto-opening bars destroyed along with the document */
+    iStringArray     retainedTexts;
+    iString          retainedFocusUrl;
 };
 
 void        setOwner_Query          (iQuery *, iDocumentWidget *owner);
@@ -81,9 +85,9 @@ iWidget *   makeModal_Query         (iQuery *, const iString *url, iBool isSensi
 iBool       handleCommand_Query     (iQuery *, const char *cmd);
 void        show_Query              (iQuery *, iGmLinkId linkId, const iString *baseUrl,
                                      const iGmResponse *, enum iGmStatusCode);
-void        showForPromptUrls_Query (iQuery *);
+void        showForPromptUrls_Query (iQuery *, iBool isReload);
 void        destroy_Query           (iQuery *, iGmLinkId linkId);
-void        destroyAll_Query        (iQuery *);
+void        destroyAll_Query        (iQuery *); /* auto-opening bars are retained for reload */
 void        setEnabled_Query        (iQuery *, iGmLinkId linkId, iBool enabled);
 void        reenableAll_Query       (iQuery *);
 void        ensureVisible_Query     (iQuery *, iGmLinkId linkId);
@@ -94,5 +98,6 @@ void        reposition_Query        (iQuery *, iDocumentView *);
 void        repositionOutgoing_Query(iQuery *);
 
 iWidget *   findBar_Query           (const iQuery *, iGmLinkId linkId);
+iBool       hasUnrestorable_Query   (const iQuery *); /* bars that a reload would lose */
 void        drawOutgoing_Query      (const iQuery *, const iRect *clipBounds);
 void        drawCovered_Query       (const iQuery *, const iRect *clipBounds);

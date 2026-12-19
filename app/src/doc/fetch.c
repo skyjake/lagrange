@@ -333,7 +333,7 @@ void postProcessContent_DocumentFetch(iDocumentFetch *d, iBool isCached, iBool i
             }
         }
     }
-    showForPromptUrls_Query(d->owner->query);
+    showForPromptUrls_Query(d->owner->query, !isUrlChanged);
     /* Gempub page behavior and footer actions. */ {
         delete_Gempub(d->sourceGempub);
         d->sourceGempub = NULL;

@@ -1,5 +1,11 @@
 # Release notes (iOS)
 
+## 2.0.6
+* Fixed: Smol Emoji font not getting selected for drawing (with color emoji disabled).
+* Tall images are not downscaled to screen height. Instead, to facilitate vertical scrolling, they are limited by screen width and total pixel area. Paged view still fits the image onto one page.
+* Auto-reload pauses while input is being entered. (Except with automatically opening prompts where the content is retained on reloads.)
+* Updated UI translations.
+
 ## 2.0.5
 * Fixed: Import may duplicate trashed bookmarks. Previously created duplicates are now removed.
 * Improved speed of importing bookmarks.

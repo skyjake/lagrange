@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: jaakko.keranen@iki.fi\n"
 "POT-Creation-Date: 2023-02-26 11:35+0000\n"
-"PO-Revision-Date: 2026-11-08 20:48+0000\n"
+"PO-Revision-Date: 2026-11-30 19:59+0000\n"
 "Last-Translator: Страхиња Радић <sr@strahinja.org>\n"
 "Language-Team: Serbian <http://weblate.skyjake.fi/projects/lagrange/ui/sr/>\n"
 "Language: sr\n"
@@ -3896,3 +3896,13 @@ msgstr "Увек"
 
 msgid "gempub.page.contents"
 msgstr "Садржај"
+
+msgid "menu.copy.filepath"
+msgstr "Копирај путању датотеке"
+
+msgid "prefs.squarecorners"
+msgstr "Оштри ћошкови:"
+
+# Replaces "Read All" when there are no unread entries. Should be fairly short.
+msgid "sidebar.action.feeds.refresh"
+msgstr "Освежи"

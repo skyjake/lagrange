@@ -190,13 +190,23 @@ static iBool makeImageTexture_Media_(iMedia *media, iGmImage *d, iBool isPartial
         iWindow *window  = get_Window();
         iInt2    texSize = d->size;
 #if !defined (iPlatformTerminal)
-        /* Resize down to min(maximum texture size, window size). */ {
+        /* Resize down to the maximum texture size and display width. Height is not limited
+           by the display so tall images can be scrolled at full resolution, but the total
+           area is limited to a few screenfuls. */ {
             SDL_Rect dispRect;
             SDL_GetDisplayBounds(SDL_GetDisplayForWindow(window->win), &dispRect);
-            const iInt2 maxSize = min_I2(isEqual_I2(maxTextureSize_Window(window), zero_I2()) ?
-                                         texSize : maxTextureSize_Window(window),
-                                         coord_Window(window, dispRect.w, dispRect.h));
+            const iInt2 dispPixels = coord_Window(window, dispRect.w, dispRect.h);
+            const int   dispWidth  = iMax(dispPixels.x, dispPixels.y); /* either orientation */
+            const iInt2 maxSize    = min_I2(isEqual_I2(maxTextureSize_Window(window), zero_I2()) ?
+                                            texSize : maxTextureSize_Window(window),
+                                            init_I2(dispWidth, texSize.y));
+            const double maxArea   = 4.0 * dispPixels.x * dispPixels.y;
             iInt2 scaled = d->size;
+            if ((double) scaled.x * scaled.y > maxArea) {
+                const double factor = sqrt(maxArea / ((double) scaled.x * scaled.y));
+                scaled.x = iMax(1, (int) (scaled.x * factor));
+                scaled.y = iMax(1, (int) (scaled.y * factor));
+            }
             if (scaled.x > maxSize.x) {
                 scaled.y = scaled.y * maxSize.x / scaled.x;
                 scaled.x = maxSize.x;
