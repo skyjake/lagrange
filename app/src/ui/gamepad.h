@@ -74,5 +74,7 @@ iLocalDef iBool isPointerHidden_Gamepad(const iGamepad *d) {
 void    movePointer_Gamepad             (iGamepad *, iInt2 coord, int span);
 void    movePointerOntoWidget_Gamepad   (iGamepad *, iWidget *widget, int span);
 
+int     pollInterval_Gamepad    (const iGamepad *); /* ms; 0 if no polling needed */
+void    update_Gamepad          (iGamepad *);
 iBool   processEvent_Gamepad    (iGamepad *, const void *sdlEvent);
 void    draw_Gamepad            (const iGamepad *);

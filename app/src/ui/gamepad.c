@@ -247,6 +247,8 @@ static void hidePointer_Gamepad_(iGamepad *d, iBool completely) {
 
 static iBool sdlInit_(void) {
     if (!wasInited_) {
+        SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "0"); /* sensor data is not needed */
+        SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");     /* don't wake every 1 ms */
         if (!SDL_Init(SDL_INIT_GAMEPAD)) {
             fprintf(stderr, "[Gamepad] failed to initialize: %s\n", SDL_GetError());
             return iFalse;
@@ -302,6 +304,7 @@ void deinit_Gamepad(iGamepad *d) {
 
 iBool isAvailable_Gamepad(void) {
     if (!sdlInit_()) return iFalse;
+    SDL_UpdateGamepads();
     int numGamepads = 0;
     SDL_JoystickID *gamepads = SDL_GetGamepads(&numGamepads);
     if (gamepads) {
@@ -312,6 +315,19 @@ iBool isAvailable_Gamepad(void) {
 
 iBool isConnected_Gamepad(const iGamepad *d) {
     return d && d->ctl != NULL;
+}
+
+int pollInterval_Gamepad(const iGamepad *d) {
+    if (!d || !wasInited_) {
+        return 0;
+    }
+    return isConnected_Gamepad(d) ? 16 : 1000;
+}
+
+void update_Gamepad(iGamepad *d) {
+    if (d && wasInited_) {
+        SDL_UpdateGamepads();
+    }
 }
 
 iBool isPointing_Gamepad(const iGamepad *d) {
@@ -756,6 +772,15 @@ int modState_Gamepad(const iGamepad *d) {
 const char *buttonName_Gamepad(const iGamepad *d, int sdlGameControllerButton) {
     iUnused(d, sdlGameControllerButton);
     return "";
+}
+
+int pollInterval_Gamepad(const iGamepad *d) {
+    iUnused(d);
+    return 0;
+}
+
+void update_Gamepad(iGamepad *d) {
+    iUnused(d);
 }
 
 iBool processEvent_Gamepad(iGamepad *d, const void *event) {

@@ -231,19 +231,17 @@ static iBool nextEvent_App_(iApp *d, enum iAppEventMode eventMode, SDL_Event *ev
             SDL_PumpEvents();
             return SDL_PollEvent(event);
 #else
+            int timeout = pollInterval_Gamepad(d->gamepad); /* 0: wait indefinitely */
             if (isAppleDesktop_Platform() && d->window && d->window->type == main_WindowType &&
                 as_MainWindow(d->window)->enableBackBuf) {
                 /* SDL Metal workaround: if we block here for too long, there will be a longer
                    ~100ms stutter later on after refresh resumes, when the render pipeline does
                    some kind of an update (?). */
-                beginIdle_FrameTiming();
-                const iBool gotEvent = SDL_WaitEventTimeout(event, 250);
-                endIdle_FrameTiming(wait_FrameIdle);
-                return gotEvent;
+                timeout = (timeout ? iMin(timeout, 250) : 250);
             }
-            /* Wait indefinitely. */
             beginIdle_FrameTiming();
-            const iBool gotEvent = SDL_WaitEvent(event);
+            const iBool gotEvent = timeout ? SDL_WaitEventTimeout(event, timeout)
+                                           : SDL_WaitEvent(event);
             endIdle_FrameTiming(wait_FrameIdle);
             return gotEvent;
 #endif
@@ -313,6 +311,7 @@ void processEvents_App(enum iAppEventMode eventMode) {
     numPendingMotionEvents_ = 0;
     pendingMotionPosted_ = iFalse;
     iZap(pendingMotion_);
+    update_Gamepad(d->gamepad);
     while (nextEvent_App_(d, gotRefresh ? postedEventsOnly_AppEventMode : eventMode, &ev)) {
 #if defined (iPlatformAppleMobile)
         if (processEvent_iOS(&ev)) {
@@ -983,6 +982,10 @@ int run_App_(iApp *d) {
     return 0;
 }
 
+#if defined (iPlatformApple)
+static uint64_t lastPresentTime_;
+#endif
+
 void refresh_App(void) {
     iApp *d = &app_;
 #if defined (LAGRANGE_ENABLE_IDLE_SLEEP)
@@ -1036,6 +1039,9 @@ void refresh_App(void) {
                     break;
             }
             win->frameCount++;
+#if defined (iPlatformApple)
+            lastPresentTime_ = SDL_GetTicks();
+#endif
             if (isTerminal_Platform()) {
                 beginIdle_FrameTiming();
                 sleep_Thread(1.0 / 60.0);
@@ -1046,15 +1052,19 @@ void refresh_App(void) {
     else {
 #if defined (iPlatformApple)
         /* Nothing needs redrawing, however we may have to keep blitting the latest contents.
-           The Metal renderer can get stuttery otherwise. */
-        iConstForEach(PtrArray, j, &windows) {
-            iWindow *win = j.ptr;
-            switch (win->type) {
-                case main_WindowType:
-                    drawQuick_MainWindow(as_MainWindow(win));
-                    break;
-                default:
-                    break;
+           The Metal renderer can get stuttery otherwise. Limited to the idle wait rate. */
+        const uint64_t now = SDL_GetTicks();
+        if (now - lastPresentTime_ >= 250) {
+            lastPresentTime_ = now;
+            iConstForEach(PtrArray, j, &windows) {
+                iWindow *win = j.ptr;
+                switch (win->type) {
+                    case main_WindowType:
+                        drawQuick_MainWindow(as_MainWindow(win));
+                        break;
+                    default:
+                        break;
+                }
             }
         }
 #endif
