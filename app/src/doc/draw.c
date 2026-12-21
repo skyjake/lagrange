@@ -1032,7 +1032,7 @@ static iBool render_DocumentView_(const iDocumentView *d, iDrawContext *ctx, iBo
                         if (isOverlapping_Rangei(bufRange, ySpan_Rect(run->visBounds))) {
                             beginTarget_Paint(p, buf->texture);
                             fillRect_Paint(p,
-                                           moved_Rect(drawnBounds_(run), init_I2(0, -buf->origin)),/*
+                                           moved_Rect(drawnBounds_(run), ctx->viewPos),/*
                                            init_Rect(0,
                                                      run->visBounds.pos.y - buf->origin,
                                                      visBuf->texSize.x,
