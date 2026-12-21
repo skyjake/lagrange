@@ -5,8 +5,8 @@
 #
 # ANDROID_NDK_HOME and ANDROID_NDK_TOOLCHAIN_BIN must be set. ARCHS selects the
 # ABIs (default: arm arm64 x86_64). Meson cross files are read from
-# MESON_CROSS_DIR (default: ~/Scripts) as cross-android-<arch>.ini. The libraries
-# are installed in DEST/<name>-android/<abi>.
+# MESON_CROSS_DIR (default: ~/Scripts) as cross-android-<arch>.ini. OpenSSL is
+# downloaded to ~/src/libs. The libraries are installed in DEST/<name>-android/<abi>.
 
 set -e
 
@@ -17,13 +17,13 @@ source $SCRIPT_DIR/openssl-opts.sh
 ALL_STEPS="webp fribidi harfbuzz libpng jxl freetype openssl iconv unistring pcre"
 STEPS=${*:-$ALL_STEPS}
 ARCHS=${ARCHS:-arm arm64 x86_64}
+OPENSSL_VER=3.5.9
 
 if [ `uname -s` == Darwin ]; then
     export CFLAGS=""
     export CXXFLAGS=""
     export LDFLAGS=""
     DEST=$HOME/SDK
-    OPENSSL_DIR=$HOME/src/libs/openssl
     ICONV_DIR=$HOME/src/libs/libiconv
     UNISTRING_DIR=$HOME/src/libs/libunistring
     PCRE_DIR=$HOME/src/libs/pcre-8.44
@@ -31,19 +31,20 @@ if [ `uname -s` == Darwin ]; then
     PNG_DIR=$HOME/src/libs/libpng-1.6.59
 else
     DEST=$HOME/sdk
-    OPENSSL_DIR=$HOME/src/openssl-1.1.1j
     ICONV_DIR=$HOME/src/libiconv-1.16
     UNISTRING_DIR=$HOME/src/libunistring-0.9.10
     PCRE_DIR=$HOME/src/pcre-8.45
     FREETYPE_DIR=$HOME/src/freetype-2.15.0
     PNG_DIR=$HOME/src/libpng-1.6.59
 fi
+SRC_LIBS=$HOME/src/libs
 WEBP_DIR=$HOME/src/libs/libwebp-android
 HARFBUZZ_DIR=$HOME/src/libs/harfbuzz-15.0.0
 JXL_DIR=$HOME/src/libs/libjxl
 FRIBIDI_DIR=$SCRIPT_DIR/../lib/fribidi
 MESON_CROSS_DIR=${MESON_CROSS_DIR:-$HOME/Scripts}
 BUILD_ROOT=/tmp/build-android
+JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN)}
 
 echo "NDK:    $ANDROID_NDK_HOME"
 echo "Prefix: $DEST/<name>-android"
@@ -233,23 +234,29 @@ function build_freetype() {
 }
 
 function build_openssl() {
-    cd $OPENSSL_DIR
-    if [ -f Makefile ]; then
-        status_phase clean
-        make_keep_going distclean
+    local tarball=$SRC_LIBS/openssl-$OPENSSL_VER.tar.gz
+    if [ ! -f $tarball ]; then
+        status_phase download
+        mkdir -p $SRC_LIBS
+        curl -fL -o $tarball https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VER/openssl-$OPENSSL_VER.tar.gz
     fi
+    fresh_build_dir openssl
+    cd $BUILD_DIR
+    status_phase unpack
+    tar xzf $tarball --strip-components=1
     status_phase configure
     # Hidden visibility lets the armv7 assembly refer to OPENSSL_armcap_P PC-relatively
     # inside liblagrange.so.
     ./Configure \
         --prefix=$DEST/openssl-android/${LIB_DIR} \
+        --libdir=lib \
         android-${TOOLCHAIN} \
-        no-shared \
+        no-shared no-tests no-docs \
         "${OPENSSL_OPTS[@]}" \
         -D__ANDROID_API__=${API_LEVEL} \
         -fvisibility=hidden
     status_phase build
-    make
+    make -j$JOBS build_sw
     status_phase install
     make install_sw
 }
