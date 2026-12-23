@@ -1472,11 +1472,14 @@ const iString *linkUrl_GmDocument(const iGmDocument *d, iGmLinkId linkId) {
 
 iRangecc linkUrlRange_GmDocument(const iGmDocument *d, iGmLinkId linkId) {
     const iGmLink *link = link_GmDocument_(d, linkId);
-    return link->urlRange;
+    return link ? link->urlRange : iNullRange;
 }
 
 iRangecc linkLabel_GmDocument(const iGmDocument *d, iGmLinkId linkId) {
     const iGmLink *link = link_GmDocument_(d, linkId);
+    if (!link) {
+        return iNullRange;
+    }
     if (isEmpty_Range(&link->labelRange)) {
         return link->urlRange;
     }
