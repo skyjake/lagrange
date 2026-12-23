@@ -26,6 +26,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "media/player.h"
 #include "documentwidget.h"
 #include "gmdocument.h"
+#include "gmutil.h"
 #include <lagrange/lang.h>
 #include "media/media.h"
 #include "render/paint.h"
@@ -338,7 +339,9 @@ iBool processEvent_DownloadUI(iDownloadUI *d, const SDL_Event *ev) {
             else if (ev->button.button == SDL_BUTTON_LEFT && ev->type == SDL_EVENT_MOUSE_BUTTON_UP) {
                 iGmMediaInfo mediaInfo;
                 info_Media(d->media, (iMediaId){ download_MediaType, d->mediaId }, &mediaInfo);
-                postCommandf_App("open default:1 mime:%s url:%s", mediaInfo.type,
+                postCommandf_App("open default:1 mime:%s url:%s",
+                                 cstr_Rangecc(mediaTypeWithoutParameters_Rangecc(
+                                     range_CStr(mediaInfo.type))),
                                  cstrCollect_String(makeFileUrl_String(path)));
             }
         }

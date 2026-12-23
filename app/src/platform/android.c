@@ -23,6 +23,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "android.h"
 #include "app.h"
 #include "export.h"
+#include "gmutil.h"
 #include <lagrange/resources.h>
 #include "media/player.h"
 #include "render/text.h"
@@ -188,7 +189,9 @@ void pickFile_Android(const char *cmd) {
 }
 
 void exportDownloadedFile_Android(const iString *localPath, const iString *mime) {
-    javaCommand_Android("file.save mime:%s path:%s", cstr_String(mime), cstr_String(localPath));
+    javaCommand_Android("file.save mime:%s path:%s",
+                        cstr_Rangecc(mediaTypeWithoutParameters_Rangecc(range_String(mime))),
+                        cstr_String(localPath));
 }
 
 float displayDensity_Android(void) {
