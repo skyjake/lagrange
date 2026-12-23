@@ -40,6 +40,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <the_Foundation/mutex.h>
 #include <the_Foundation/path.h>
 #include <the_Foundation/queue.h>
+#include <the_Foundation/random.h>
 #include <the_Foundation/regexp.h>
 #include <the_Foundation/stringset.h>
 #include <the_Foundation/thread.h>
@@ -191,6 +192,7 @@ struct Impl_Feeds {
     iTime     lastRefreshedAt;
     iThread * worker;
     iBool     stopWorker;
+    iBool     isShuffled; /* queue jobs in random order */
     iCondition *wakeup; /* signaled when the worker should stop */
     iAtomicInt isPaused;
     iAtomicInt numResumes;
@@ -211,7 +213,8 @@ struct Impl_TinylogFeed {
     iString avatar;
 };
 
-static iFeeds feeds_;
+static iFeeds     feeds_;
+static iAtomicInt isCancelled_Feeds_; /* may be set at any time */
 
 #define maxConcurrentRequests_Feeds 10
 
@@ -1008,6 +1011,10 @@ static iBool applyTinylog_Feeds_(iFeeds *d, iFeedJob *job) {
     return updateTinylogEntries_Feeds_(d, job, &job->results);
 }
 
+static iBool isStopping_Feeds_(const iFeeds *d) {
+    return d->stopWorker || value_Atomic(&isCancelled_Feeds_);
+}
+
 static void wait_Feeds_(iFeeds *d, double seconds) {
     iTime until;
     initTimeout_Time(&until, seconds);
@@ -1028,7 +1035,7 @@ static iThreadResult fetch_Feeds_(iThread *thread) {
     notify_App("feeds.update.started");
     const size_t totalJobs = size_PtrArray(&d->jobs);
     int numFinishedJobs = 0;
-    while (!d->stopWorker) {
+    while (!isStopping_Feeds_(d)) {
         if (!value_Atomic(&d->isPaused)) {
             /* Start new jobs. */
             iForIndices(i, work) {
@@ -1038,7 +1045,7 @@ static iThreadResult fetch_Feeds_(iThread *thread) {
             }
         }
         wait_Feeds_(d, 0.5);
-        if (d->stopWorker) break;
+        if (isStopping_Feeds_(d)) break;
         if (value_Atomic(&d->isPaused)) {
             continue; /* results are checked after resuming */
         }
@@ -1109,16 +1116,18 @@ static iThreadResult fetch_Feeds_(iThread *thread) {
             break;
         }
     }
-    if (d->stopWorker) {
+    const iBool isStopped = isStopping_Feeds_(d);
+    if (isStopped) {
         iForIndices(i, work) {
             if (work[i]) {
                 cancel_GmRequest(work[i]->request);
+                delete_FeedJob(work[i]);
             }
         }
     }
     iForEach(PtrArray, t, tinylogJobs) {
         iFeedJob *job = t.ptr;
-        if (!d->stopWorker) {
+        if (!isStopped) {
             gotNew |= applyTinylog_Feeds_(d, job);
             if (job->isFirstUpdate) {
                 iGuardMutex(d->mtx, insert_IntSet(&d->previouslyCheckedFeeds, job->bookmarkId));
@@ -1127,7 +1136,9 @@ static iThreadResult fetch_Feeds_(iThread *thread) {
         delete_FeedJob(job);
     }
     delete_PtrArray(tinylogJobs);
-    iGuardMutex(d->mtx, initCurrent_Time(&d->lastRefreshedAt));
+    if (!value_Atomic(&isCancelled_Feeds_)) {
+        iGuardMutex(d->mtx, initCurrent_Time(&d->lastRefreshedAt));
+    }
     save_Feeds_(d);
     removeTinylogCaches_Feeds_(d, iTrue);
     /* Check if there are visited URLs marked as Kept that can be cleared because they are no
@@ -1170,6 +1181,13 @@ static iBool startWorker_Feeds_(iFeeds *d) {
             job->isFirstUpdate = iTrue;
         }
         pushBack_PtrArray(&d->jobs, job);
+    }
+    if (d->isShuffled) {
+        iFeedJob **jobs = data_Array(&d->jobs);
+        for (size_t i = size_PtrArray(&d->jobs); i > 1; i--) {
+            const size_t other = iRandoms(0, i);
+            iSwap(iFeedJob *, jobs[i - 1], jobs[other]);
+        }
     }
     if (!isEmpty_Array(&d->jobs)) {
         d->worker = new_Thread(fetch_Feeds_);
@@ -1441,32 +1459,33 @@ void refresh_Feeds(void) {
     startWorker_Feeds_(&feeds_);
 }
 
-const iPtrArray *refreshAndWait_Feeds(void) {
+iBool refreshAndWait_Feeds(void) {
     iFeeds *d = &feeds_;
-    /* Entries of feeds that haven't been checked before are not considered new. */
-    iIntSet    *checked = copy_IntSet(&d->previouslyCheckedFeeds);
-    iStringSet *known   = new_StringSet();
-    iPtrArray  *found   = NULL;
-    iConstForEach(Array, i, &d->entries.values) {
-        insert_StringSet(known, &(*(const iFeedEntry **) i.value)->url);
-    }
-    if (startWorker_Feeds_(d)) {
+    /* There may not be enough time for all the feeds, so don't always favor the same ones. */
+    d->isShuffled = iTrue;
+    const iBool isStarted = startWorker_Feeds_(d);
+    d->isShuffled = iFalse;
+    if (isStarted) {
         join_Thread(d->worker);
         iReleasePtr(&d->worker);
         stopWorker_Feeds_(d); /* cleanup */
-        found = collectNew_PtrArray();
-        iConstForEach(PtrArray, j, listEntries_Feeds()) {
-            const iFeedEntry *entry = j.ptr;
-            if (contains_IntSet(checked, entry->bookmarkId) && !isHidden_FeedEntry(entry) &&
-                isUnread_FeedEntry(entry) && !contains_StringSet(known, &entry->url)) {
-                insert_StringSet(known, &entry->url);
-                pushBack_PtrArray(found, entry);
-            }
-        }
     }
-    iRelease(known);
-    delete_IntSet(checked);
-    return found;
+    return isStarted;
+}
+
+iBool refreshWhilePaused_Feeds(void) {
+    iFeeds *d = &feeds_;
+    if (!isInitialized_Feeds_(d)) {
+        return iFalse;
+    }
+    if (exchange_Atomic(&d->isPaused, iFalse)) {
+        add_Atomic(&d->numResumes, 1);
+    }
+    return d->worker || startWorker_Feeds_(d);
+}
+
+void setCancelled_Feeds(iBool isCancelled) {
+    set_Atomic(&isCancelled_Feeds_, isCancelled);
 }
 
 void maybeRefresh_Feeds(void) {
@@ -1823,6 +1842,48 @@ static const iBlock *aboutFeedsPage_Feeds_(iRangecc path, iRangecc query) {
 
 /*----------------------------------------------------------------------------------------------*/
 
+struct Impl_FeedSnapshot {
+    iIntSet    *checkedFeeds;
+    iStringSet *entryUrls;
+};
+
+void init_FeedSnapshot(iFeedSnapshot *d) {
+    const iFeeds *feeds = &feeds_;
+    lock_Mutex(feeds->mtx);
+    d->checkedFeeds = copy_IntSet(&feeds->previouslyCheckedFeeds);
+    d->entryUrls    = new_StringSet();
+    iConstForEach(Array, i, &feeds->entries.values) {
+        insert_StringSet(d->entryUrls, &(*(const iFeedEntry **) i.value)->url);
+    }
+    unlock_Mutex(feeds->mtx);
+}
+
+void deinit_FeedSnapshot(iFeedSnapshot *d) {
+    iRelease(d->entryUrls);
+    delete_IntSet(d->checkedFeeds);
+}
+
+iDefineTypeConstruction(FeedSnapshot)
+
+const iPtrArray *listNewEntries_FeedSnapshot(const iFeedSnapshot *d) {
+    iPtrArray  *entries = collectNew_PtrArray();
+    iStringSet *urls    = new_StringSet(); /* feeds may have the same entries */
+    iConstForEach(PtrArray, i, listEntries_Feeds()) {
+        const iFeedEntry *entry = i.ptr;
+        /* Everything in a newly subscribed feed would be new. */
+        if (contains_IntSet(d->checkedFeeds, entry->bookmarkId) && !isHidden_FeedEntry(entry) &&
+            isUnread_FeedEntry(entry) && !contains_StringSet(d->entryUrls, &entry->url) &&
+            !contains_StringSet(urls, &entry->url)) {
+            insert_StringSet(urls, &entry->url);
+            pushBack_PtrArray(entries, entry);
+        }
+    }
+    iRelease(urls);
+    return entries;
+}
+
+/*----------------------------------------------------------------------------------------------*/
+
 void init_TinylogInfo(iTinylogInfo *d) {
     d->bookmarkId = 0;
     init_String(&d->author);
@@ -1849,6 +1910,15 @@ static const iFeedEntry *findEntry_Feeds_(const iFeeds *d, const iString *url) {
         }
     }
     return NULL;
+}
+
+iBool isUnreadUrl_Feeds(const iString *entryUrl) {
+    const iFeeds *d = &feeds_;
+    lock_Mutex(d->mtx);
+    const iFeedEntry *entry    = findEntry_Feeds_(d, entryUrl);
+    const iBool       isUnread = entry && isUnread_FeedEntry(entry);
+    unlock_Mutex(d->mtx);
+    return isUnread;
 }
 
 static const iFeedEntry *findTinylogEntry_Feeds_(const iFeeds *d, const iString *url) {

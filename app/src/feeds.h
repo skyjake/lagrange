@@ -56,21 +56,30 @@ void    init_Feeds              (const char *saveDir);
 void    deinit_Feeds            (void);
 void    refresh_Feeds           (void);
 void    maybeRefresh_Feeds      (void); /* if interval has elapsed */
-const iPtrArray * refreshAndWait_Feeds(void); /* returns new unread entries; NULL if not refreshed */
+iBool   refreshAndWait_Feeds    (void); /* returns false if there was nothing to refresh */
 void    refreshFinished_Feeds   (void); /* called on "feeds.refresh.finished" */
 void    pause_Feeds             (void); /* app moved to background */
 void    resume_Feeds            (void); /* retries requests interrupted by the pause */
+iBool   refreshWhilePaused_Feeds(void); /* call `pause_Feeds` again when finished */
+void    setCancelled_Feeds      (iBool isCancelled); /* may be called in any thread */
 iBool   isRefreshing_Feeds      (void);
 void    remapBookmarkIds_Feeds  (const iArray *idMappings); /* SyncIdMapping elements */
 void    removeEntries_Feeds     (uint32_t feedBookmarkId);
 void    removeUnsubscribedEntries_Feeds(void);
 void    markEntryAsRead_Feeds   (uint32_t feedBookmarkId, const iString *entryUrl, iBool isRead);
 iBool   isUnreadEntry_Feeds     (uint32_t feedBookmarkId, const iString *entryUrl);
+iBool   isUnreadUrl_Feeds       (const iString *entryUrl); /* in any feed */
 iBool   isEntryUrl_Feeds        (const iString *url); /* visited URL of any feed entry */
 void    markAllEntriesAsRead_Feeds(void);
 void    resetKnownEntries_Feeds (void);
 
 void    resetFeed_Feeds         (uint32_t feedBookmarkId); /* subscription type changed */
+
+/* Known entries at the time of construction, for finding out what is new. */
+iDeclareType(FeedSnapshot)
+iDeclareTypeConstruction(FeedSnapshot)
+
+const iPtrArray * listNewEntries_FeedSnapshot   (const iFeedSnapshot *); /* unread only */
 
 /* Tinylog entries. */
 iDeclareType(TinylogInfo)

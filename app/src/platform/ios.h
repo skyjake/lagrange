@@ -31,6 +31,7 @@ enum iHapticEffect {
     gentleTap_HapticEffect,
 };
 
+void    waitForForeground_iOS   (void); /* the app may be launched in the background */
 void    setupApplication_iOS    (void);
 void    setupWindow_iOS         (iWindow *window);
 iBool   processEvent_iOS        (const SDL_Event *);
@@ -42,6 +43,8 @@ void    openFileActivityView_iOS(const iString *path);
 iBool   openUri_iOS             (const iString *uri);
 void    beginBackgroundTask_iOS (void); /* asks for time to finish work in the background */
 void    endBackgroundTask_iOS   (void);
+void    scheduleFeedRefresh_iOS (void);
+void    requestNotificationPermission_iOS(void);
 
 iBool   isPhone_iOS             (void);
 int     displayRefreshRate_iOS  (void);

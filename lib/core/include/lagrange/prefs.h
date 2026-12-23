@@ -114,6 +114,7 @@ enum iPrefsBool {
     capsLockKeyModifier_PrefsBool,
     misfinSelfCopy_PrefsBool,
     showReleaseNotes_PrefsBool,
+    feedNotifications_PrefsBool,
 
     /* Network */
     warnTlsSecurity_PrefsBool,
@@ -231,6 +232,7 @@ struct Impl_Prefs {
             iBool capsLockKeyModifier;
             iBool misfinSelfCopy;
             iBool showReleaseNotes; /* after an upgrade, unless the updater shows them */
+            iBool feedNotifications; /* requires system support */
 
             /* Network */
             iBool warnTlsSecurity;

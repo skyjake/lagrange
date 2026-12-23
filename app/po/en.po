@@ -2214,6 +2214,19 @@ msgstr "Feed Settings"
 msgid "heading.subscribe"
 msgstr "Subscribe to Page"
 
+# Notification shown when there are too many new entries for showing them individually.
+#, c-format
+msgid "feeds.notify"
+msgid_plural "feeds.notify.n"
+msgstr[0] "%u new entry"
+msgstr[1] "%u new entries"
+
+msgid "heading.feeds.notify.denied"
+msgstr "Notifications Not Allowed"
+
+msgid "dlg.feeds.notify.denied"
+msgstr "Allow notifications for Lagrange in the system Settings, and then try again."
+
 msgid "dlg.feed.title"
 msgstr "Title:"
 
@@ -2700,6 +2713,12 @@ msgstr "Feed refresh interval:"
 
 msgid "prefs.feedinterval.manual"
 msgstr "Manual"
+
+msgid "prefs.feednotify"
+msgstr "New entry notifications:"
+
+msgid "prefs.feednotify.info"
+msgstr "Notifications require refreshing subscriptions in the background."
 
 msgid "prefs.uilang"
 msgstr "Language:"

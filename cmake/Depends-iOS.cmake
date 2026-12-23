@@ -9,6 +9,7 @@ set (SDL3_LDFLAGS
     "-framework AudioToolbox"
     "-framework AVFoundation"
     "-framework AVFAudio"
+    "-framework BackgroundTasks"
     "-framework CoreAudio"
     "-framework CoreGraphics"
     "-framework CoreHaptics"
@@ -20,6 +21,7 @@ set (SDL3_LDFLAGS
     "-framework OpenGLES"
     "-framework QuartzCore"
     "-framework UIKit"
+    "-framework UserNotifications"
 )
 
 if (EXISTS ${IOS_DIR}/lib/libwebpdecoder.a)

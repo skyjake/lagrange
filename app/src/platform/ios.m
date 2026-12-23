@@ -25,6 +25,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #   include "apple_text.h"
 #endif
 #include "app.h"
+#include "bookmarks.h"
+#include "feeds.h"
 #include <lagrange/core.h>
 #include <lagrange/gmutil.h>
 #include "media/player.h"
@@ -34,19 +36,24 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "ui/keys.h"
 #include "ui/window.h"
 #include "ui/touch.h"
+#include "ui/util.h"
 
 #include <the_Foundation/file.h>
 #include <the_Foundation/fileinfo.h>
 #include <the_Foundation/path.h>
 #include <the_Foundation/regexp.h>
+#include <the_Foundation/thread.h>
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_init.h>
 #include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_timer.h>
 
 #import <AVFAudio/AVFAudio.h>
+#import <BackgroundTasks/BackgroundTasks.h>
 #import <CoreHaptics/CoreHaptics.h>
 #import <UIKit/UIKit.h>
 #import <MediaPlayer/MediaPlayer.h>
+#import <UserNotifications/UserNotifications.h>
 
 static iBool isSystemDarkMode_      = iFalse;
 static iBool isRemoteCenterInited_  = iFalse;
@@ -72,6 +79,8 @@ static UIViewController *viewController_(iWindow *window) {
 
 static void notifyChange_SystemTextInput_(iSystemTextInput *);
 static BOOL isNewlineAllowed_SystemTextInput_(const iSystemTextInput *);
+static void openPendingFeedEntry_(void);
+static iBool handleFeedRefreshCommand_(const char *cmd);
 
 /*----------------------------------------------------------------------------------------------*/
 
@@ -805,6 +814,10 @@ iBool processEvent_iOS(const SDL_Event *ev) {
                     postCommandf_App("open newtab:1 url:%s", [launchURL UTF8String]);
                 }
             }
+            openPendingFeedEntry_();
+        }
+        else if (handleFeedRefreshCommand_(cmd)) {
+            return iFalse;
         }
         else if (equal_Command(cmd, "statusbar.tapped")) {
             /* The system may treat taps on the app's own UI near the top as status bar taps. */
@@ -938,6 +951,264 @@ void beginBackgroundTask_iOS(void) {
                   }];
     hasBackgroundTask_ = (backgroundTask_ != UIBackgroundTaskInvalid);
 }
+
+/*----------------------------------------------------------------------------------------------*/
+
+static NSString    *feedRefreshTaskId_    = @"fi.skyjake.lagrange.feedrefresh";
+static NSString    *entryUrlKey_          = @"url";
+static const size_t maxFeedNotifications_ = 5; /* a summary is shown if there are more */
+
+static iBool            isAppStarted_; /* UI is being used */
+static BGTask          *feedRefreshTask_;
+static iThread         *feedRefreshThread_; /* when the UI hasn't been started */
+static iFeedSnapshot   *feedSnapshot_;      /* when the app is suspended */
+static dispatch_group_t feedNotifyGroup_;   /* notifications being added */
+static NSString        *pendingEntryUrl_;   /* opened after launch */
+
+static NSString *nsString_(const char *cstr) {
+    NSString *str = [NSString stringWithUTF8String:cstr];
+    return str ? str : @""; /* not valid UTF-8 */
+}
+
+static void openPendingFeedEntry_(void) {
+    /* Restoring the saved state would replace a tab opened during launch. */
+    if (pendingEntryUrl_ && isFinishedLaunching_App()) {
+        const iString *url = collectNewCStr_String([pendingEntryUrl_ UTF8String]);
+        pendingEntryUrl_ = nil;
+        postCommandString_Root(NULL, feedEntryOpenCommand_String(url, 0, 0, iTrue /* reader */));
+    }
+}
+
+@interface NotificationDelegate : NSObject<UNUserNotificationCenterDelegate>
+@end
+
+@implementation NotificationDelegate
+
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+    didReceiveNotificationResponse:(UNNotificationResponse *)response
+             withCompletionHandler:(void (^)(void))completionHandler {
+    NSString *url = response.notification.request.content.userInfo[entryUrlKey_];
+    if (url && [response.actionIdentifier isEqualToString:UNNotificationDefaultActionIdentifier]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            pendingEntryUrl_ = url;
+            openPendingFeedEntry_();
+        });
+    }
+    completionHandler();
+}
+
+@end
+
+static NotificationDelegate *notificationDelegate_;
+
+static void addNotification_(NSString *title, NSString *body, NSString *thread, NSString *url) {
+    UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
+    content.title            = title;
+    content.body             = body;
+    content.threadIdentifier = thread;
+    content.userInfo         = @{ entryUrlKey_: url };
+    dispatch_group_t group = feedNotifyGroup_;
+    dispatch_group_enter(group);
+    [[UNUserNotificationCenter currentNotificationCenter]
+        addNotificationRequest:[UNNotificationRequest requestWithIdentifier:url
+                                                                    content:content
+                                                                    trigger:nil]
+         withCompletionHandler:^(NSError *error) {
+             dispatch_group_leave(group);
+         }];
+}
+
+static void notifyNewFeedEntries_(const iPtrArray *entries) {
+    feedNotifyGroup_ = dispatch_group_create();
+    if (!prefs_App()->feedNotifications || isEmpty_PtrArray(entries)) {
+        return;
+    }
+    if (size_PtrArray(entries) > maxFeedNotifications_) {
+        const iFeedEntry *newest = constFront_PtrArray(entries);
+        addNotification_(nsString_(cstr_Lang("sidebar.feeds")),
+                         nsString_(formatCStrs_Lang("feeds.notify.n", size_PtrArray(entries))),
+                         @"",
+                         nsString_(cstr_String(&newest->url)));
+        return;
+    }
+    iConstForEach(PtrArray, i, entries) {
+        const iFeedEntry *entry = i.ptr;
+        const iBookmark  *feed  = get_Bookmarks(bookmarks_App(), entry->bookmarkId);
+        addNotification_(nsString_(feed ? cstr_String(&feed->title) : ""),
+                         nsString_(cstr_String(&entry->title)),
+                         nsString_(feed ? cstr_String(&feed->url) : ""),
+                         nsString_(cstr_String(&entry->url)));
+    }
+}
+
+static void removeReadNotifications_(void) {
+    [[UNUserNotificationCenter currentNotificationCenter]
+        getDeliveredNotificationsWithCompletionHandler:^(NSArray<UNNotification *> *delivered) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                NSMutableArray<NSString *> *ids = [[NSMutableArray alloc] init];
+                for (UNNotification *notif in delivered) {
+                    NSString *url = notif.request.content.userInfo[entryUrlKey_];
+                    if (url && !isUnreadUrl_Feeds(collectNewCStr_String([url UTF8String]))) {
+                        [ids addObject:notif.request.identifier];
+                    }
+                }
+                [[UNUserNotificationCenter currentNotificationCenter]
+                    removeDeliveredNotificationsWithIdentifiers:ids];
+            });
+        }];
+}
+
+static void scheduleNextFeedRefresh_(void) {
+    const iPrefs *prefs = prefs_App();
+    if (!prefs->feedNotifications || prefs->feedInterval == manual_FeedInterval) {
+        [[BGTaskScheduler sharedScheduler] cancelTaskRequestWithIdentifier:feedRefreshTaskId_];
+        return;
+    }
+    const iTime refreshedAt = lastRefreshedAt_Feeds();
+    const double elapsed    = isValid_Time(&refreshedAt) ? elapsedSeconds_Time(&refreshedAt) : 0;
+    BGAppRefreshTaskRequest *req =
+        [[BGAppRefreshTaskRequest alloc] initWithIdentifier:feedRefreshTaskId_];
+    req.earliestBeginDate =
+        [NSDate dateWithTimeIntervalSinceNow:iMax(60.0, prefs->feedInterval - elapsed)];
+    /* Submitting may block. */
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSError *error = nil;
+        if (![[BGTaskScheduler sharedScheduler] submitTaskRequest:req error:&error]) {
+            NSLog(@"[Feeds] background refresh not scheduled: %@", error);
+        }
+    });
+}
+
+void scheduleFeedRefresh_iOS(void) {
+    removeReadNotifications_();
+    scheduleNextFeedRefresh_();
+}
+
+static void completeFeedRefreshTask_(void) {
+    /* The app may be suspended immediately, so wait until notifications have been added. */
+    BGTask *task = feedRefreshTask_;
+    feedRefreshTask_ = nil;
+    if (feedNotifyGroup_) {
+        dispatch_group_notify(feedNotifyGroup_, dispatch_get_main_queue(), ^{
+            [task setTaskCompletedWithSuccess:YES];
+        });
+        feedNotifyGroup_ = nil;
+    }
+    else {
+        [task setTaskCompletedWithSuccess:YES];
+    }
+}
+
+static void handleNewFeedEntries_(const iPtrArray *entries) {
+    notifyNewFeedEntries_(entries);
+    scheduleNextFeedRefresh_();
+}
+
+static iThreadResult refreshFeedsWithoutUI_(iThread *thread) {
+    iUnused(thread);
+    @autoreleasepool {
+        char *argv[] = { "Lagrange", NULL };
+        refreshFeeds_App(1, argv, handleNewFeedEntries_);
+        completeFeedRefreshTask_();
+    }
+    return 0;
+}
+
+static void stopFeedRefreshThread_(void) {
+    if (feedRefreshThread_) {
+        setCancelled_Feeds(iTrue);
+        join_Thread(feedRefreshThread_);
+        iReleasePtr(&feedRefreshThread_);
+        setCancelled_Feeds(iFalse);
+        deinit_Core();
+    }
+}
+
+static void beginFeedRefresh_(BGTask *task) {
+    stopFeedRefreshThread_();
+    feedRefreshTask_ = task;
+    setCancelled_Feeds(iFalse);
+    task.expirationHandler = ^{ setCancelled_Feeds(iTrue); };
+    if (!isAppStarted_) {
+        initLibraries_App();
+        feedRefreshThread_ = new_Thread(refreshFeedsWithoutUI_);
+        start_Thread(feedRefreshThread_);
+        return;
+    }
+    if (isFinishedLaunching_App() && isSuspended_App() && !feedSnapshot_) {
+        feedSnapshot_ = new_FeedSnapshot();
+        if (refreshWhilePaused_Feeds()) {
+            return; /* continues in `handleFeedRefreshCommand_` */
+        }
+        pause_Feeds();
+        delete_FeedSnapshot(feedSnapshot_);
+        feedSnapshot_ = NULL;
+    }
+    completeFeedRefreshTask_();
+}
+
+static iBool handleFeedRefreshCommand_(const char *cmd) {
+    if (feedSnapshot_ && equal_Command(cmd, "feeds.update.finished")) {
+        if (isSuspended_App()) {
+            pause_Feeds();
+            handleNewFeedEntries_(listNewEntries_FeedSnapshot(feedSnapshot_));
+        }
+        delete_FeedSnapshot(feedSnapshot_);
+        feedSnapshot_ = NULL;
+        setCancelled_Feeds(iFalse);
+        completeFeedRefreshTask_();
+        return iTrue;
+    }
+    return iFalse;
+}
+
+void requestNotificationPermission_iOS(void) {
+    [[UNUserNotificationCenter currentNotificationCenter]
+        requestAuthorizationWithOptions:UNAuthorizationOptionAlert
+                      completionHandler:^(BOOL granted, NSError *error) {
+                          if (!granted) {
+                              notify_App("feeds.notify.denied");
+                          }
+                      }];
+}
+
+__attribute__((constructor)) static void registerFeedRefresh_(void) {
+    /* These must be set up before launching finishes, and SDL calls `main` after that. */
+    @autoreleasepool {
+        [[BGTaskScheduler sharedScheduler]
+            registerForTaskWithIdentifier:feedRefreshTaskId_
+                               usingQueue:dispatch_get_main_queue()
+                            launchHandler:^(BGTask *task) { beginFeedRefresh_(task); }];
+        [[NSNotificationCenter defaultCenter]
+            addObserverForName:UIApplicationDidFinishLaunchingNotification
+                        object:nil
+                         queue:nil
+                    usingBlock:^(NSNotification *notification) {
+                        notificationDelegate_ = [[NotificationDelegate alloc] init];
+                        [UNUserNotificationCenter currentNotificationCenter].delegate =
+                            notificationDelegate_;
+                    }];
+    }
+}
+
+void waitForForeground_iOS(void) {
+    SDL_InitSubSystem(SDL_INIT_EVENTS); /* URLs may be opened while waiting */
+#if TARGET_OS_SIMULATOR
+    /* Tasks are not available, but the app can be launched in the background with a silent push. */
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (!isAppStarted_) {
+            beginFeedRefresh_(nil);
+        }
+    });
+#endif
+    while ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.250, false);
+    }
+    isAppStarted_ = iTrue;
+    stopFeedRefreshThread_();
+}
+
+/*----------------------------------------------------------------------------------------------*/
 
 iBool openUri_iOS(const iString *uri) {
     NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:cstr_String(uri)]];

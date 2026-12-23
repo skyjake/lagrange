@@ -786,6 +786,9 @@ static void handleLifecycleEvent_App_(iApp *d, const SDL_Event *ev) {
             saveState_App_(d, iTrue);
             enterBackground_Sync();
             pause_Feeds();
+#if defined (iPlatformAppleMobile)
+            scheduleFeedRefresh_iOS();
+#endif
             d->isSuspended = iTrue;
             if (d->isTextInputActive) {
                 SDL_StopTextInput(as_Window(d->window)->win);

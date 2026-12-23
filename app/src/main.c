@@ -21,6 +21,8 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #include "app.h"
+#include "bookmarks.h"
+#include "feeds.h"
 #include "updater.h"
 
 #if defined (iPlatformAppleDesktop)
@@ -47,6 +49,20 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <stdio.h>
 #include <signal.h>
 
+#if !defined (iPlatformMobile)
+static void printFeedEntries_(const iPtrArray *entries) {
+    iConstForEach(PtrArray, i, entries) {
+        const iFeedEntry *entry = i.ptr;
+        const iBookmark  *feed  = get_Bookmarks(bookmarks_App(), entry->bookmarkId);
+        printf("=> %s %s %s: %s\n",
+               cstr_String(&entry->url),
+               cstrCollect_String(format_Time(&entry->posted, "%Y-%m-%d")),
+               feed ? cstr_String(&feed->title) : "",
+               cstr_String(&entry->title));
+    }
+}
+#endif
+
 int main(int argc, char **argv) {
 #if !defined (iPlatformWindows)
     signal(SIGPIPE, SIG_IGN);
@@ -65,23 +81,23 @@ int main(int argc, char **argv) {
 #if defined (LAGRANGE_ENABLE_MPG123)
     mpg123_init();
 #endif
-    init_Foundation();
-    init_Core();
-    /* IssueID #122: Recommended set of TLS ciphers for Gemini */
-    setCiphers_TlsRequest("ECDHE-ECDSA-AES256-GCM-SHA384:"
-                          "ECDHE-ECDSA-CHACHA20-POLY1305:"
-                          "ECDHE-ECDSA-AES128-GCM-SHA256:"
-                          "ECDHE-RSA-AES256-GCM-SHA384:"
-                          "ECDHE-RSA-CHACHA20-POLY1305:"
-                          "ECDHE-RSA-AES128-GCM-SHA256:"
-                          "DHE-RSA-AES256-GCM-SHA384");
+#if defined (iPlatformAppleMobile)
+    waitForForeground_iOS();
+#endif
+    initLibraries_App();
 #if !defined (iPlatformMobile)
-    for (int i = 1; i < argc; i++) {
-        if (!iCmpStr(argv[i], "--" refreshFeeds_CommandLineOption)) {
-            const int rc = refreshFeeds_App(argc, argv);
+    /* SDL isn't needed for refreshing feeds. */ {
+        iCommandLine *args = new_CommandLine(argc, argv);
+        const iBool isRefreshing = contains_CommandLine(args, refreshFeeds_CommandLineOption);
+        iRelease(args);
+        if (isRefreshing) {
+            const iBool ok = refreshFeeds_App(argc, argv, printFeedEntries_);
+            if (!ok) {
+                fprintf(stderr, "Lagrange is running; cannot access user data\n");
+            }
             deinit_Core();
             deinit_Foundation();
-            return rc;
+            return ok ? 0 : 1;
         }
     }
 #endif

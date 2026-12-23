@@ -73,6 +73,8 @@ void deinit_Snippets(void) {
     iSnippets *d = snippets_;
     iGuardMutex(d->mtx, iRelease(d->hash));
     delete_Mutex(d->mtx);
+    free(d);
+    snippets_ = NULL;
 }
 
 void serialize_Snippets(iStream *outs) {

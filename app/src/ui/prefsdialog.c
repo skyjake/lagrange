@@ -537,6 +537,10 @@ iWidget *makePreferences_Widget(void) {
             { "input id:prefs.searchurl url:1 noheading:1" },
             { "padding" },
             { "dropdown id:prefs.feedinterval", 0, 0, (const void *) feedIntervalItems },
+#if defined (iPlatformAppleMobile)
+            { "toggle id:prefs.feednotify" },
+            { "label text:${prefs.feednotify.info}" },
+#endif
             { "padding" },
             { "dropdown id:prefs.uilang", 0, 0, (const void *) langItems },
             { "toggle id:prefs.time.24h" },

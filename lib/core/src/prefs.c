@@ -96,6 +96,8 @@ static const iPrefsSpec boolSpecs_[max_PrefsBool] = {
                                             noSerialize_PrefsSpecFlag | noDispatch_PrefsSpecFlag },
     [misfinSelfCopy_PrefsBool]          = { "misfin.self.copy" },
     [showReleaseNotes_PrefsBool]        = { "prefs.releasenotes" },
+    [feedNotifications_PrefsBool]       = { "prefs.feednotify", NULL, NULL,
+                                            mobileOnly_PrefsSpecFlag },
     /* Network */
     [warnTlsSecurity_PrefsBool]        = { "prefs.warn.security" },
     [decodeUserVisibleURLs_PrefsBool]   = { "prefs.decodeurls", "decodeurls" },
@@ -300,6 +302,7 @@ void init_Prefs(iPrefs *d) {
     d->capsLockKeyModifier                    = iFalse;
     d->misfinSelfCopy                         = iTrue;
     d->showReleaseNotes                       = iTrue;
+    d->feedNotifications                      = iFalse;
     d->allowSchemeChangingRedirect            = iFalse; /* must be manually followed */
     d->preferIPv6                             = iFalse;
     d->useProxy                               = iTrue;

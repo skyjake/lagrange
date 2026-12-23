@@ -86,7 +86,11 @@ enum iNewTabFlag {
 };
 
 int                 run_App                     (int argc, char **argv);
-int                 refreshFeeds_App            (int argc, char **argv); /* without UI */
+
+typedef void (*iNewFeedEntriesFunc)(const iPtrArray *entries); /* FeedEntry */
+
+void                initLibraries_App           (void); /* may be called multiple times */
+iBool               refreshFeeds_App            (int argc, char **argv, iNewFeedEntriesFunc); /* without UI */
 void                processEvents_App           (enum iAppEventMode mode);
 iBool               handleCommand_App           (const char *cmd);
 void                refresh_App                 (void);

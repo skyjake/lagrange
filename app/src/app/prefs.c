@@ -787,6 +787,13 @@ void prefsBoolValueChanged_App_(iApp *d, enum iPrefsBool id, iBool isFrozen) {
                 updateNetworkProxy_App_(d);
             }
             break;
+        case feedNotifications_PrefsBool:
+#if defined (iPlatformAppleMobile)
+            if (d->prefs.feedNotifications && isFinishedLaunching_App()) {
+                requestNotificationPermission_iOS();
+            }
+#endif
+            break;
         case colorEmoji_PrefsBool:
             resetFonts_App();
             postCommand_App("font.changed");

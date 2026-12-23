@@ -1241,6 +1241,13 @@ iBool handleCommand_App(const char *cmd) {
         }
         return iTrue;
     }
+    else if (equal_Command(cmd, "feeds.notify.denied")) {
+        setToggle_Widget(findWidget_App("prefs.feednotify"), iFalse);
+        postCommand_App("prefs.feednotify.changed arg:0");
+        makeSimpleMessage_Widget(uiHeading_ColorEscape "${heading.feeds.notify.denied}",
+                                 "${dlg.feeds.notify.denied}");
+        return iTrue;
+    }
     else if (startsWith_Command(cmd, "feeds.update.")) {
         const iBool isFinished = equal_Command(cmd, "feeds.update.finished");
         if (isFinished) {

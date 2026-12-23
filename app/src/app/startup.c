@@ -398,7 +398,7 @@ static void initBasics_App_(iApp *d, int argc, char **argv) {
             concatPath_CStr(execPath, EMB_BIN),
             "resources.lgr" /* cwd */
         };
-        iBool wasLoaded = iFalse;
+        iBool wasLoaded = archive_Resources() != NULL; /* already loaded by a feed refresh */
 #if defined (iPlatformAndroidMobile)
         /* Resources are APK assets; must be read via SDL_IOStream. */
         iForIndices(i, paths) {
@@ -415,7 +415,7 @@ static void initBasics_App_(iApp *d, int argc, char **argv) {
         }
 #else
         iForIndices(i, paths) {
-            if (init_Resources(paths[i])) {
+            if (wasLoaded || init_Resources(paths[i])) {
                 wasLoaded = iTrue;
                 break;
             }
@@ -828,6 +828,41 @@ static void init_App_(iApp *d, int argc, char **argv) {
 #endif
 }
 
+static void deinitData_App_(iApp *d) {
+    deinit_Misfin();
+    deinit_Books();
+    deinit_Snippets();
+    deinit_SiteSpec();
+    deinit_ScopeRules();
+    deinit_DocPrefs(&d->activeDocPrefs);
+    deinit_Prefs(&d->prefs);
+    delete_Bookmarks(d->bookmarks);
+    delete_Visited(d->visited);
+    delete_GmCerts(d->certs);
+    delete_Tools(d->tools);
+    iRelease(d->launchCommands);
+    deinit_SortedArray(&d->tickers);
+}
+
+static void deinitBasics_App_(iApp *d) {
+    deinit_CommandLine(&d->args);
+    delete_String(d->execPath);
+    deinit_Lang();
+    deinit_Hyphenators();
+    iRecycle();
+    /* Delete all temporary files created while running. */
+    iConstForEach(StringSet, tmp, d->tempFilesPendingDeletion) {
+        removePath_CStr(cstr_String(tmp.value));
+    }
+    deinit_Array(&d->initialWindowRects);
+    deinit_Array(&d->initialWindowDesktops);
+    iRelease(d->savedWidths);
+    iRelease(d->recentlySubmittedInput);
+    iRelease(d->recentlyClosedTabUrls);
+    iRelease(d->tempFilesPendingDeletion);
+    d->tempFilesPendingDeletion = NULL;
+}
+
 void deinit_App_(iApp *d) {
     if (d->tempFilesPendingDeletion == NULL) {
         return; /* already deinitialized */
@@ -871,41 +906,14 @@ void deinit_App_(iApp *d) {
     deinit_Keys();
     deinit_Fonts();
     save_Snippets(dataDir_App_());
-    deinit_Misfin();
-    deinit_Books();
-    deinit_Snippets();
-    deinit_SiteSpec();
-    deinit_ScopeRules();
-    deinit_DocPrefs(&d->activeDocPrefs);
-    deinit_Prefs(&d->prefs);
     save_Bookmarks(d->bookmarks, dataDir_App_());
-    delete_Bookmarks(d->bookmarks);
     save_Visited(d->visited, dataDir_App_());
-    delete_Visited(d->visited);
-    delete_GmCerts(d->certs);
-    delete_Tools(d->tools);
-    deinit_CommandLine(&d->args);
-    iRelease(d->launchCommands);
-    delete_String(d->execPath);
 #if defined (LAGRANGE_ENABLE_IPC)
     deinit_Ipc();
 #endif
-    deinit_SortedArray(&d->tickers);
     deinit_Periodic(&d->periodic);
-    deinit_Lang();
-    deinit_Hyphenators();
-    iRecycle();
-    /* Delete all temporary files created while running. */
-    iConstForEach(StringSet, tmp, d->tempFilesPendingDeletion) {
-        removePath_CStr(cstr_String(tmp.value));
-    }
-    deinit_Array(&d->initialWindowRects);
-    deinit_Array(&d->initialWindowDesktops);
-    iRelease(d->savedWidths);
-    iRelease(d->recentlySubmittedInput);
-    iRelease(d->recentlyClosedTabUrls);
-    iRelease(d->tempFilesPendingDeletion);
-    d->tempFilesPendingDeletion = NULL;
+    deinitData_App_(d);
+    deinitBasics_App_(d);
 }
 
 const iString *debugInfo_App(void) {
@@ -1025,39 +1033,53 @@ const iString *debugInfo_App(void) {
     return msg;
 }
 
-int refreshFeeds_App(int argc, char **argv) {
-    /* Note: SDL is not initialized. */
+void initLibraries_App(void) {
+    if (!isInitialized_Foundation()) {
+        init_Foundation();
+    }
+    init_Core();
+    /* IssueID #122: Recommended set of TLS ciphers for Gemini */
+    setCiphers_TlsRequest("ECDHE-ECDSA-AES256-GCM-SHA384:"
+                          "ECDHE-ECDSA-CHACHA20-POLY1305:"
+                          "ECDHE-ECDSA-AES128-GCM-SHA256:"
+                          "ECDHE-RSA-AES256-GCM-SHA384:"
+                          "ECDHE-RSA-CHACHA20-POLY1305:"
+                          "ECDHE-RSA-AES128-GCM-SHA256:"
+                          "DHE-RSA-AES256-GCM-SHA384");
+}
+
+iBool refreshFeeds_App(int argc, char **argv, iNewFeedEntriesFunc handler) {
+    /* Note: SDL may not be initialized. Everything is deinitialized afterwards so the app
+       can be launched normally in the same process. */
     iApp *d = &app_;
     d->isHeadless = iTrue;
     initBasics_App_(d, argc, argv);
     defineOptions_App_(d);
+    iBool isAvailable = iTrue;
 #if defined (LAGRANGE_ENABLE_IPC)
     init_Ipc(dataDir_App_());
-    if (check_Ipc()) {
-        fprintf(stderr, "Lagrange is running; cannot access user data\n");
-        return 1;
-    }
+    isAvailable = !check_Ipc();
+    deinit_Ipc();
 #endif
-    initData_App_(d);
-    loadPrefs_App_(d);
-    load_Bookmarks(d->bookmarks, dataDir_App_());
-    load_Visited(d->visited, dataDir_App_());
-    init_Feeds(dataDir_App_());
-    const iPtrArray *newEntries = refreshAndWait_Feeds();
-    if (newEntries) {
-        save_Bookmarks(d->bookmarks, dataDir_App_()); /* URLs may have been redirected */
-        save_Visited(d->visited, dataDir_App_());
-        iConstForEach(PtrArray, i, newEntries) {
-            const iFeedEntry *entry = i.ptr;
-            const iBookmark  *feed  = get_Bookmarks(d->bookmarks, entry->bookmarkId);
-            printf("=> %s %s %s: %s\n",
-                   cstr_String(&entry->url),
-                   cstrCollect_String(format_Time(&entry->posted, "%Y-%m-%d")),
-                   feed ? cstr_String(&feed->title) : "",
-                   cstr_String(&entry->title));
+    if (isAvailable) {
+        initData_App_(d);
+        loadPrefs_App_(d);
+        load_Bookmarks(d->bookmarks, dataDir_App_());
+        load_Visited(d->visited, dataDir_App_());
+        init_Feeds(dataDir_App_());
+        iFeedSnapshot *old = new_FeedSnapshot();
+        if (refreshAndWait_Feeds()) {
+            save_Bookmarks(d->bookmarks, dataDir_App_()); /* URLs may have been redirected */
+            save_Visited(d->visited, dataDir_App_());
         }
+        handler(listNewEntries_FeedSnapshot(old));
+        delete_FeedSnapshot(old);
+        deinit_Feeds();
+        deinitData_App_(d);
     }
-    return 0;
+    deinitBasics_App_(d);
+    d->isHeadless = iFalse;
+    return isAvailable;
 }
 
 int run_App(int argc, char **argv) {

@@ -83,6 +83,11 @@
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>audio</string>
+			<string>fetch</string>
+		</array>
+		<key>BGTaskSchedulerPermittedIdentifiers</key>
+		<array>
+			<string>fi.skyjake.lagrange.feedrefresh</string>
 		</array>
 		<key>ITSAppUsesNonExemptEncryption</key>
 		<false/>
