@@ -116,6 +116,7 @@ void                setRecentMenuBarIndex_App   (int index);
 enum iColorTheme    colorTheme_App              (void);
 iBool               willUseProxy_App            (const iRangecc scheme);
 const iString *     searchQueryUrl_App          (const iString *queryStringUnescaped);
+const iString *     safeFileName_App            (const iString *name);
 const iString *     fileNameForUrl_App          (const iString *url, const iString *mime);
 const iString *     temporaryPathForUrl_App     (const iString *url, const iString *mime); /* deleted before quitting */
 const iString *     downloadPathForUrl_App      (const iString *url, const iString *mime);

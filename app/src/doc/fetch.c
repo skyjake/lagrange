@@ -686,7 +686,9 @@ void checkResponse_DocumentFetch(iDocumentFetch *d) {
                 }
                 else {
                     /* Only accept redirects that use gemini scheme. */
-                    const iString *dstUrl    = absoluteUrl_String(url_DocumentFetch_(d), &resp->meta);
+                    iString *dstUrl = collect_String(
+                        copy_String(absoluteUrl_String(url_DocumentFetch_(d), &resp->meta)));
+                    urlEncodeSpaces_String(dstUrl); /* could be mistaken for command arguments */
                     const iRangecc srcScheme = urlScheme_String(url_DocumentFetch_(d));
                     const iRangecc dstScheme = urlScheme_String(dstUrl);
                     /* Update bookmarks automatically to reflect the permanent redirection. */
@@ -698,7 +700,7 @@ void checkResponse_DocumentFetch(iDocumentFetch *d) {
                     /* We only follow a fixed number of redirects at once, per Gemini spec.
                        Titan uploads are discrete, user-initiated actions rather than an
                        automatic redirect chain, so the limit does not apply to them. */
-                    if (equalCase_Rangecc(srcScheme, "gemini") && d->redirectCount >= 5) {
+                    if (!equalCase_Rangecc(srcScheme, "titan") && d->redirectCount >= 5) {
                         showErrorPage_DocumentFetch(d, tooManyRedirects_GmStatusCode, dstUrl);
                     }
                     /* Redirects with the same scheme are automatic, and switching automatically
@@ -1084,7 +1086,7 @@ void updateDocument_DocumentFetch(iDocumentFetch *d,
                     appendCStr_String(
                         &str, cstr_Lang(isInstalled ? "truetype.help.installed" : "truetype.help"));
                     appendCStr_String(&str, "\n");
-                    if (!isInstalled) {
+                    if (!isInstalled && !isTerminal_Platform()) {
                         makeFooterButtons_DocumentWidget(
                             d->owner,
                             (iMenuItem[]){
@@ -1113,7 +1115,7 @@ void updateDocument_DocumentFetch(iDocumentFetch *d,
                     setRange_String(&d->sourceMime, param);
                     iArchive *zip = new_Archive();
                     openData_Archive(zip, &response->body);
-                    if (equal_Rangecc(param, mimeType_FontPack)) {
+                    if (equal_Rangecc(param, mimeType_FontPack) && !isTerminal_Platform()) {
                         /* Show some information about fontpacks, and set up footer actions. */
                         if (isOpen_Archive(zip)) {
                             iFontPack *fp = new_FontPack();
@@ -1250,7 +1252,8 @@ void updateDocument_DocumentFetch(iDocumentFetch *d,
                     charset = (iRangecc){ param.start + 8, param.end };
                     /* Remove whitespace and quotes. */
                     trim_Rangecc(&charset);
-                    if (*charset.start == '"' && *charset.end == '"') {
+                    if (size_Range(&charset) >= 2 && *charset.start == '"' &&
+                        charset.end[-1] == '"') {
                         charset.start++;
                         charset.end--;
                     }
