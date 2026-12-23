@@ -75,6 +75,16 @@ int main(int argc, char **argv) {
                           "ECDHE-RSA-CHACHA20-POLY1305:"
                           "ECDHE-RSA-AES128-GCM-SHA256:"
                           "DHE-RSA-AES256-GCM-SHA384");
+#if !defined (iPlatformMobile)
+    for (int i = 1; i < argc; i++) {
+        if (!iCmpStr(argv[i], "--" refreshFeeds_CommandLineOption)) {
+            const int rc = refreshFeeds_App(argc, argv);
+            deinit_Core();
+            deinit_Foundation();
+            return rc;
+        }
+    }
+#endif
     /* SDL configures per-monitor DPI awareness automatically. */
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
     SDL_EnableScreenSaver();

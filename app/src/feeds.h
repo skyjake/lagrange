@@ -56,6 +56,7 @@ void    init_Feeds              (const char *saveDir);
 void    deinit_Feeds            (void);
 void    refresh_Feeds           (void);
 void    maybeRefresh_Feeds      (void); /* if interval has elapsed */
+const iPtrArray * refreshAndWait_Feeds(void); /* returns new unread entries; NULL if not refreshed */
 void    refreshFinished_Feeds   (void); /* called on "feeds.refresh.finished" */
 void    pause_Feeds             (void); /* app moved to background */
 void    resume_Feeds            (void); /* retries requests interrupted by the pause */

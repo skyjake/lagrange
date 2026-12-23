@@ -128,6 +128,7 @@ struct Impl_App {
     iBool        isDarkSystemTheme;
     iBool        isSuspended;
     iAtomicInt   pendingRefresh;
+    iBool        isHeadless; /* no UI or event loop */
     iBool        isLoadingPrefs;
     iStringList *launchCommands;
     iBool        isFinishedLaunching;

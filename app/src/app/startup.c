@@ -357,23 +357,7 @@ static iBool bindToolKeys_App_(iApp *d) {
     return isValid;
 }
 
-static void init_App_(iApp *d, int argc, char **argv) {
-    iBool doDump = iFalse;
-    if (!saveMutex_App_) {
-        saveMutex_App_ = new_Mutex();
-    }
-#if defined (iPlatformAndroid)
-    /* Internal storage may be limited in size. */
-    migrateInternalUserDirToExternalStorage_App_(d);
-#endif
-#if defined (iPlatformLinux) && !defined (iPlatformAndroid) && !defined (iPlatformTerminal)
-    d->isRunningUnderWayland      = !iCmpStr(SDL_GetCurrentVideoDriver(), "wayland");
-    d->isRunningUnderWindowSystem = d->isRunningUnderWayland ||
-                                    !iCmpStr(SDL_GetCurrentVideoDriver(), "x11");
-#else
-    d->isRunningUnderWayland      = iFalse;
-    d->isRunningUnderWindowSystem = iTrue;
-#endif
+static void initBasics_App_(iApp *d, int argc, char **argv) {
     d->isTextInputActive = iFalse;
     d->isDarkSystemTheme = iTrue; /* will be updated by system later on, if supported */
     d->isSuspended = iFalse;
@@ -450,29 +434,107 @@ static void init_App_(iApp *d, int argc, char **argv) {
     addAboutHandler_GmRequest(aboutPageSource_Resources);
     addAboutHandler_GmRequest(aboutDebugPage_);
     addAboutHandler_GmRequest(aboutBlankPage_);
+}
+
+static void defineOptions_App_(iApp *d) {
+    /* Configure the valid command line options. */
+    defineValues_CommandLine(&d->args, "capslock", 0);
+    defineValues_CommandLine(&d->args, "close-tab", 0);
+    defineValues_CommandLine(&d->args, dump_CommandLineOption, 0);
+    defineValues_CommandLine(&d->args, dumpIdentity_CommandLineOption, 1);
+    defineValues_CommandLine(&d->args, "echo;E", 0);
+    defineValues_CommandLine(&d->args, "go-home", 0);
+    defineValues_CommandLine(&d->args, "help", 0);
+    defineValues_CommandLine(&d->args, listTabUrls_CommandLineOption, 0);
+    defineValuesN_CommandLine(&d->args, "new-tab", 0, 1);
+    defineValues_CommandLine(&d->args, openUrlOrSearch_CommandLineOption, 1);
+    defineValues_CommandLine(&d->args, "prefs-sheet", 0);
+    defineValues_CommandLine(&d->args, refreshFeeds_CommandLineOption, 0);
+    defineValues_CommandLine(&d->args, replaceTab_CommandLineOption, 1);
+    defineValues_CommandLine(&d->args, "sw", 0);
+    defineValues_CommandLine(&d->args, "tab-url", 0);
+    defineValues_CommandLine(&d->args, uiTheme_CommandLineOption, 1);
+    defineValues_CommandLine(&d->args, userDataDir_CommandLineOption, 1);
+    defineValues_CommandLine(&d->args, "version;V", 0);
+    defineValues_CommandLine(&d->args, windowHeight_CommandLineOption, 1);
+    defineValues_CommandLine(&d->args, windowWidth_CommandLineOption, 1);
+}
+
+static void initData_App_(iApp *d) {
+    d->isFinishedLaunching = iFalse;
+    d->isLoadingPrefs      = iFalse;
+    d->warmupFrames        = 0;
+    d->launchCommands      = new_StringList();
+    iZap(d->lastDropTime);
+    init_SortedArray(&d->tickers, sizeof(iTicker), cmp_Ticker_);
+    d->lastTickerTime         = SDL_GetTicks();
+    d->elapsedSinceLastTicker = 0;
+    d->commandEcho            = contains_CommandLine(&d->args, "echo;E");
+#if defined (iPlatformAndroidMobile)
+    d->lastBackButtonTime = 0;
+# ifndef NDEBUG
+    d->commandEcho = iTrue;
+# endif
+#endif
+    d->forceSoftwareRender    = contains_CommandLine(&d->args, "sw");
+#if defined (iPlatformMsys) || defined (iPlatformWindows)
+    if (d->commandEcho) {
+        enableConsoleOutput_Win32();
+    }
+#endif
+#if defined (iPlatformAppleMobile)
+    setPhone_Core(isPhone_iOS()); /* affects the default prefs */
+#endif
+    init_Prefs(&d->prefs);
+    setDefaultOrder_SidebarMode();
+#if defined (iPlatformTerminal)
+    d->prefs.bottomNavBar    = iTrue;
+    d->prefs.bottomTabBar    = iTrue;
+    d->prefs.smoothScrolling = iFalse;
+    d->prefs.returnKey       = appDefault_ReturnKeyBehavior;
+#endif
+    d->prefs.detachedPrefs = !isWeb_Platform() && !contains_CommandLine(&d->args, "prefs-sheet");
+    setDataDir_Core(dataDir_App_());
+    init_ScopeRules(dataDir_App_());
+    init_SiteSpec(dataDir_App_());
+    initCopy_DocPrefs(&d->activeDocPrefs, &constRule_ScopeRules("base")->prefs);
+    init_Snippets(dataDir_App_());
+    init_Books(dataDir_App_());
+    init_Misfin(dataDir_App_());
+    setCStr_String(&d->prefs.strings[downloadDir_PrefsString], downloadDir_App_());
+    set_Atomic(&d->pendingRefresh, iFalse);
+    d->isRunning = iTrue; /* a quit during init clears this */
+    d->window    = NULL;
+    d->tools     = new_Tools();
+    d->certs     = new_GmCerts(dataDir_App_());
+    d->visited   = new_Visited();
+    d->bookmarks = new_Bookmarks();
+    d->lastVisitedSaveTime = 0;
+    d->pendingVisitedSave  = iFalse;
+    setup_Gempub();
+}
+
+static void init_App_(iApp *d, int argc, char **argv) {
+    iBool doDump = iFalse;
+    if (!saveMutex_App_) {
+        saveMutex_App_ = new_Mutex();
+    }
+#if defined (iPlatformAndroid)
+    /* Internal storage may be limited in size. */
+    migrateInternalUserDirToExternalStorage_App_(d);
+#endif
+#if defined (iPlatformLinux) && !defined (iPlatformAndroid) && !defined (iPlatformTerminal)
+    d->isRunningUnderWayland      = !iCmpStr(SDL_GetCurrentVideoDriver(), "wayland");
+    d->isRunningUnderWindowSystem = d->isRunningUnderWayland ||
+                                    !iCmpStr(SDL_GetCurrentVideoDriver(), "x11");
+#else
+    d->isRunningUnderWayland      = iFalse;
+    d->isRunningUnderWindowSystem = iTrue;
+#endif
+    initBasics_App_(d, argc, argv);
     iStringList *openCmds = new_StringList();
 #if !defined (iPlatformAndroidMobile)
-    /* Configure the valid command line options. */ {
-        defineValues_CommandLine(&d->args, "capslock", 0);
-        defineValues_CommandLine(&d->args, "close-tab", 0);
-        defineValues_CommandLine(&d->args, dump_CommandLineOption, 0);
-        defineValues_CommandLine(&d->args, dumpIdentity_CommandLineOption, 1);
-        defineValues_CommandLine(&d->args, "echo;E", 0);
-        defineValues_CommandLine(&d->args, "go-home", 0);
-        defineValues_CommandLine(&d->args, "help", 0);
-        defineValues_CommandLine(&d->args, listTabUrls_CommandLineOption, 0);
-        defineValuesN_CommandLine(&d->args, "new-tab", 0, 1);
-        defineValues_CommandLine(&d->args, openUrlOrSearch_CommandLineOption, 1);
-        defineValues_CommandLine(&d->args, "prefs-sheet", 0);
-        defineValues_CommandLine(&d->args, replaceTab_CommandLineOption, 1);
-        defineValues_CommandLine(&d->args, "sw", 0);
-        defineValues_CommandLine(&d->args, "tab-url", 0);
-        defineValues_CommandLine(&d->args, uiTheme_CommandLineOption, 1);
-        defineValues_CommandLine(&d->args, userDataDir_CommandLineOption, 1);
-        defineValues_CommandLine(&d->args, "version;V", 0);
-        defineValues_CommandLine(&d->args, windowHeight_CommandLineOption, 1);
-        defineValues_CommandLine(&d->args, windowWidth_CommandLineOption, 1);
-    }
+    defineOptions_App_(d);
     doDump = checkArgument_CommandLine(&d->args, dump_CommandLineOption);
     /* Handle command line options. */ {
         if (contains_CommandLine(&d->args, "help")) {
@@ -558,57 +620,7 @@ static void init_App_(iApp *d, int argc, char **argv) {
     }
     const iBool isFirstRun =
         !fileExistsCStr_FileInfo(cleanedPath_CStr(concatPath_CStr(dataDir_App_(), prefsFileName_App_)));
-    d->isFinishedLaunching = iFalse;
-    d->isLoadingPrefs      = iFalse;
-    d->warmupFrames        = 0;
-    d->launchCommands      = new_StringList();
-    iZap(d->lastDropTime);
-    init_SortedArray(&d->tickers, sizeof(iTicker), cmp_Ticker_);
-    d->lastTickerTime         = SDL_GetTicks();
-    d->elapsedSinceLastTicker = 0;
-    d->commandEcho            = contains_CommandLine(&d->args, "echo;E");
-#if defined (iPlatformAndroidMobile)
-    d->lastBackButtonTime = 0;
-# ifndef NDEBUG
-    d->commandEcho = iTrue;
-# endif
-#endif
-    d->forceSoftwareRender    = contains_CommandLine(&d->args, "sw");
-#if defined (iPlatformMsys) || defined (iPlatformWindows)
-    if (d->commandEcho) {
-        enableConsoleOutput_Win32();
-    }
-#endif
-#if defined (iPlatformAppleMobile)
-    setPhone_Core(isPhone_iOS()); /* affects the default prefs */
-#endif
-    init_Prefs(&d->prefs);
-    setDefaultOrder_SidebarMode();
-#if defined (iPlatformTerminal)
-    d->prefs.bottomNavBar    = iTrue;
-    d->prefs.bottomTabBar    = iTrue;
-    d->prefs.smoothScrolling = iFalse;
-    d->prefs.returnKey       = appDefault_ReturnKeyBehavior;
-#endif
-    d->prefs.detachedPrefs = !isWeb_Platform() && !contains_CommandLine(&d->args, "prefs-sheet");
-    setDataDir_Core(dataDir_App_());
-    init_ScopeRules(dataDir_App_());
-    init_SiteSpec(dataDir_App_());
-    initCopy_DocPrefs(&d->activeDocPrefs, &constRule_ScopeRules("base")->prefs);
-    init_Snippets(dataDir_App_());
-    init_Books(dataDir_App_());
-    init_Misfin(dataDir_App_());
-    setCStr_String(&d->prefs.strings[downloadDir_PrefsString], downloadDir_App_());
-    set_Atomic(&d->pendingRefresh, iFalse);
-    d->isRunning = iTrue; /* a quit during init clears this */
-    d->window    = NULL;
-    d->tools     = new_Tools();
-    d->certs     = new_GmCerts(dataDir_App_());
-    d->visited   = new_Visited();
-    d->bookmarks = new_Bookmarks();
-    d->lastVisitedSaveTime = 0;
-    d->pendingVisitedSave  = iFalse;
-    setup_Gempub();
+    initData_App_(d);
     /* Dumping requested pages. */
     if (doDump) {
         const iGmIdentity *ident = NULL;
@@ -1011,6 +1023,41 @@ const iString *debugInfo_App(void) {
     appendFormat_String(msg, "## Tools\n");
     append_String(msg, debugInfo_Tools(d->tools));
     return msg;
+}
+
+int refreshFeeds_App(int argc, char **argv) {
+    /* Note: SDL is not initialized. */
+    iApp *d = &app_;
+    d->isHeadless = iTrue;
+    initBasics_App_(d, argc, argv);
+    defineOptions_App_(d);
+#if defined (LAGRANGE_ENABLE_IPC)
+    init_Ipc(dataDir_App_());
+    if (check_Ipc()) {
+        fprintf(stderr, "Lagrange is running; cannot access user data\n");
+        return 1;
+    }
+#endif
+    initData_App_(d);
+    loadPrefs_App_(d);
+    load_Bookmarks(d->bookmarks, dataDir_App_());
+    load_Visited(d->visited, dataDir_App_());
+    init_Feeds(dataDir_App_());
+    const iPtrArray *newEntries = refreshAndWait_Feeds();
+    if (newEntries) {
+        save_Bookmarks(d->bookmarks, dataDir_App_()); /* URLs may have been redirected */
+        save_Visited(d->visited, dataDir_App_());
+        iConstForEach(PtrArray, i, newEntries) {
+            const iFeedEntry *entry = i.ptr;
+            const iBookmark  *feed  = get_Bookmarks(d->bookmarks, entry->bookmarkId);
+            printf("=> %s %s %s: %s\n",
+                   cstr_String(&entry->url),
+                   cstrCollect_String(format_Time(&entry->posted, "%Y-%m-%d")),
+                   feed ? cstr_String(&feed->title) : "",
+                   cstr_String(&entry->title));
+        }
+    }
+    return 0;
 }
 
 int run_App(int argc, char **argv) {

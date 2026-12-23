@@ -50,6 +50,7 @@ typedef void iAnyWindow;
 /* Command line options strings. */
 #define dump_CommandLineOption              "dump;d"
 #define dumpIdentity_CommandLineOption      "dump-identity;I"
+#define refreshFeeds_CommandLineOption      "refresh-feeds"
 #define userDataDir_CommandLineOption       "user;U"
 #define listTabUrls_CommandLineOption       "list-tab-urls;L"
 #define openUrlOrSearch_CommandLineOption   "url-or-search;u"
@@ -85,6 +86,7 @@ enum iNewTabFlag {
 };
 
 int                 run_App                     (int argc, char **argv);
+int                 refreshFeeds_App            (int argc, char **argv); /* without UI */
 void                processEvents_App           (enum iAppEventMode mode);
 iBool               handleCommand_App           (const char *cmd);
 void                refresh_App                 (void);

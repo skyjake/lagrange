@@ -12,6 +12,8 @@ General options:
                         partial client certificate fingerprint or common name.
   -E, --echo            Print all internal app events to stdout.
       --help            Print these instructions.
+      --refresh-feeds   Refresh all subscribed feeds without opening a window, print
+                        the new entries to stdout, and quit.
       --replace-tab URL Open a URL replacing contents of the active tab.
   -u, --url-or-search URL | text
                         Open a URL, or make a search query with given text.

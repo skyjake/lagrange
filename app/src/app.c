@@ -209,7 +209,7 @@ void postRefreshAllWindows_App(void) {
 
 void postCommand_Root(iRoot *d, const char *command) {
     iAssert(command);
-    if (strlen(command) == 0) {
+    if (strlen(command) == 0 || app_.isHeadless) {
         return;
     }
     if (*command == global_CommandPrefix) {

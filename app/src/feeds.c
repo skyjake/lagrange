@@ -1441,6 +1441,34 @@ void refresh_Feeds(void) {
     startWorker_Feeds_(&feeds_);
 }
 
+const iPtrArray *refreshAndWait_Feeds(void) {
+    iFeeds *d = &feeds_;
+    /* Entries of feeds that haven't been checked before are not considered new. */
+    iIntSet    *checked = copy_IntSet(&d->previouslyCheckedFeeds);
+    iStringSet *known   = new_StringSet();
+    iPtrArray  *found   = NULL;
+    iConstForEach(Array, i, &d->entries.values) {
+        insert_StringSet(known, &(*(const iFeedEntry **) i.value)->url);
+    }
+    if (startWorker_Feeds_(d)) {
+        join_Thread(d->worker);
+        iReleasePtr(&d->worker);
+        stopWorker_Feeds_(d); /* cleanup */
+        found = collectNew_PtrArray();
+        iConstForEach(PtrArray, j, listEntries_Feeds()) {
+            const iFeedEntry *entry = j.ptr;
+            if (contains_IntSet(checked, entry->bookmarkId) && !isHidden_FeedEntry(entry) &&
+                isUnread_FeedEntry(entry) && !contains_StringSet(known, &entry->url)) {
+                insert_StringSet(known, &entry->url);
+                pushBack_PtrArray(found, entry);
+            }
+        }
+    }
+    iRelease(known);
+    delete_IntSet(checked);
+    return found;
+}
+
 void maybeRefresh_Feeds(void) {
     iFeeds *d = &feeds_;
     const int interval = prefs_App()->feedInterval;

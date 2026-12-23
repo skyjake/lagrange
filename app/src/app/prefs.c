@@ -553,6 +553,9 @@ void loadPrefs_App_(iApp *d) {
                    It was added in v1.8.0. */
                 init_Version(&upgradedFromAppVersion, range_Command(cmd, "app"));
             }
+            else if (d->isHeadless) {
+                handleNonWindowRelatedCommand_App_(d, cmd);
+            }
             else {
                 postCommandString_Root(NULL, &cmdStr);
             }
@@ -724,6 +727,9 @@ static void prefsStringValueChanged_App_(iApp *d, enum iPrefsString id, iBool is
 }
 
 void prefsBoolValueChanged_App_(iApp *d, enum iPrefsBool id, iBool isFrozen) {
+    if (d->isHeadless && id != preferIPv6_PrefsBool) {
+        return; /* the others only affect the UI, or are applied after loading */
+    }
     switch (id) {
         case hideToolbarOnScroll_PrefsBool:
             if (!d->prefs.hideToolbarOnScroll) {

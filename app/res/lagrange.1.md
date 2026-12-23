@@ -34,6 +34,9 @@ When multiple URLs and/or local files are specified, they are opened in separate
 **\--help**
 :   List the available command line options.
 
+**\--refresh-feeds**
+:   Refresh all subscribed feeds without opening a window, print the new entries to stdout, and quit.
+
 **\--replace-tab** URL
 :   Open a URL, replacing contents of the active tab. Without this option, any URLs on the command line are opened in new tabs.
 
