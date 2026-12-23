@@ -1,0 +1,123 @@
+diff --git a/app/src/media/stb_vorbis.c b/app/src/media/stb_vorbis.c
+index 3e5c2504..a9ab5319 100644
+--- a/app/src/media/stb_vorbis.c
++++ b/app/src/media/stb_vorbis.c
+@@ -74,6 +74,8 @@
+ #ifndef STB_VORBIS_INCLUDE_STB_VORBIS_H
+ #define STB_VORBIS_INCLUDE_STB_VORBIS_H
+ 
++#define LAGRANGE_STB_VORBIS_PATCHED // see patches/stb_vorbis.diff
++
+ #if defined(STB_VORBIS_NO_CRT) && !defined(STB_VORBIS_NO_STDIO)
+ #define STB_VORBIS_NO_STDIO 1
+ #endif
+@@ -755,8 +757,8 @@ typedef struct
+    uint16 coupling_steps;
+    MappingChannel *chan;
+    uint8  submaps;
+-   uint8  submap_floor[15]; // varies
+-   uint8  submap_residue[15]; // varies
++   uint8  submap_floor[16]; // varies
++   uint8  submap_residue[16]; // varies
+ } Mapping;
+ 
+ typedef struct
+@@ -949,6 +951,7 @@ static void *make_block_array(void *mem, int count, int size)
+ 
+ static void *setup_malloc(vorb *f, int sz)
+ {
++   if (sz < 0 || sz > INT_MAX - 7) return NULL;
+    sz = (sz+7) & ~7; // round up to nearest 8 for alignment of future allocs.
+    f->setup_memory_required += sz;
+    if (f->alloc.alloc_buffer) {
+@@ -968,6 +971,7 @@ static void setup_free(vorb *f, void *p)
+ 
+ static void *setup_temp_malloc(vorb *f, int sz)
+ {
++   if (sz < 0 || sz > INT_MAX - 7) return NULL;
+    sz = (sz+7) & ~7; // round up to nearest 8 for alignment of future allocs.
+    if (f->alloc.alloc_buffer) {
+       if (f->temp_offset - sz < f->setup_offset) return NULL;
+@@ -1753,7 +1757,7 @@ static int codebook_decode_scalar(vorb *f, Codebook *c)
+ 
+ #define DECODE(var,f,c)                                       \
+    DECODE_RAW(var,f,c)                                        \
+-   if (c->sparse) var = c->sorted_values[var];
++   if (c->sparse && var >= 0) var = c->sorted_values[var];
+ 
+ #ifndef STB_VORBIS_DIVIDES_IN_CODEBOOK
+   #define DECODE_VQ(var,f,c)   DECODE_RAW(var,f,c)
+@@ -3577,6 +3581,20 @@ static int is_whole_packet_present(stb_vorbis *f)
+ }
+ #endif // !STB_VORBIS_NO_PUSHDATA_API
+ 
++// upper limit for entries * dimensions in a codebook
++#define MAX_CODEBOOK_VALUES   (1 << 25)
++
++static int is_valid_comment_length(vorb *f, int len, int item_size)
++{
++   // lengths are not trusted; the data must be able to contain `len` items
++   if (len < 0) return FALSE;
++   if (USE_MEMORY(f) && len > (f->stream_end - f->stream) / item_size) {
++      f->eof = TRUE; // pushdata API: more data is needed
++      return FALSE;
++   }
++   return TRUE;
++}
++
+ static int start_decoder(vorb *f)
+ {
+    uint8 header[6], x,y;
+@@ -3650,6 +3668,7 @@ static int start_decoder(vorb *f)
+    if (!vorbis_validate(header))                    return error(f, VORBIS_invalid_setup);
+    //file vendor
+    len = get32_packet(f);
++   if (!is_valid_comment_length(f, len, 1))         return error(f, VORBIS_invalid_setup);
+    f->vendor = (char*)setup_malloc(f, sizeof(char) * (len+1));
+    if (f->vendor == NULL)                           return error(f, VORBIS_outofmem);
+    for(i=0; i < len; ++i) {
+@@ -3657,16 +3676,22 @@ static int start_decoder(vorb *f)
+    }
+    f->vendor[len] = (char)'\0';
+    //user comments
+-   f->comment_list_length = get32_packet(f);
++   f->comment_list_length = 0;
+    f->comment_list = NULL;
+-   if (f->comment_list_length > 0)
++   len = get32_packet(f);
++   if (!is_valid_comment_length(f, len, 4))         return error(f, VORBIS_invalid_setup);
++   if (len > 0)
+    {
+-      f->comment_list = (char**) setup_malloc(f, sizeof(char*) * (f->comment_list_length));
++      if (len > INT_MAX / 16)                       return error(f, VORBIS_outofmem);
++      f->comment_list = (char**) setup_malloc(f, sizeof(char*) * len);
+       if (f->comment_list == NULL)                  return error(f, VORBIS_outofmem);
++      memset(f->comment_list, 0, sizeof(char*) * len);
++      f->comment_list_length = len;
+    }
+ 
+    for(i=0; i < f->comment_list_length; ++i) {
+       len = get32_packet(f);
++      if (!is_valid_comment_length(f, len, 1))      return error(f, VORBIS_invalid_setup);
+       f->comment_list[i] = (char*)setup_malloc(f, sizeof(char) * (len+1));
+       if (f->comment_list[i] == NULL)               return error(f, VORBIS_outofmem);
+ 
+@@ -3848,6 +3873,8 @@ static int start_decoder(vorb *f)
+       if (c->lookup_type > 2) return error(f, VORBIS_invalid_setup);
+       if (c->lookup_type > 0) {
+          uint16 *mults;
++         if (c->dimensions > 0 && c->entries > MAX_CODEBOOK_VALUES / c->dimensions)
++            return error(f, VORBIS_outofmem);
+          c->minimum_value = float32_unpack(get_bits(f, 32));
+          c->delta_value = float32_unpack(get_bits(f, 32));
+          c->value_bits = get_bits(f, 4)+1;
+@@ -4044,6 +4071,9 @@ static int start_decoder(vorb *f)
+             }
+          }
+       }
++      if (f->codebooks[r->classbook].dimensions > 0 &&
++          f->codebooks[r->classbook].entries > MAX_CODEBOOK_VALUES / f->codebooks[r->classbook].dimensions)
++         return error(f, VORBIS_outofmem);
+       // precompute the classifications[] array to avoid inner-loop mod/divide
+       // call it 'classdata' since we already have r->classifications
+       r->classdata = (uint8 **) setup_malloc(f, sizeof(*r->classdata) * f->codebooks[r->classbook].entries);

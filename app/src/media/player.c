@@ -30,6 +30,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 #define STB_VORBIS_HEADER_ONLY
 #include "stb_vorbis.c"
+#if !defined (LAGRANGE_STB_VORBIS_PATCHED)
+#   error "stb_vorbis.c lacks security fixes: run `git apply patches/stb_vorbis.diff`"
+#endif
 
 #include <the_Foundation/buffer.h>
 #include <the_Foundation/mutex.h>
