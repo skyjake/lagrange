@@ -308,11 +308,13 @@ static void addRule_Typesetter_(iTypesetter *d) {
 static void beginPreformatted_Typesetter_(iTypesetter *d) {
     iGmDocument *doc = d->doc;
     d->isPreformat = iTrue;
-    const size_t preIndex = d->preId++;
-    d->preFont            = d->style->fonts[preformatted_GmLineType];
+    if (d->preId < maxPreformatted_GmDocument) {
+        d->preId++;
+    }
+    d->preFont = d->style->fonts[preformatted_GmLineType];
     parsePre_GmDocument_(doc, d->preId);
-    iGmPreMeta *meta      = at_Array(&doc->preMeta, preIndex);
-    iAssert(meta->bounds.start == d->line.start);
+    iGmPreMeta *meta = at_Array(&doc->preMeta, d->preId - 1);
+    iAssert(meta->bounds.start <= d->line.start);
     if (d->isPaged) {
         /* Wide blocks are centered on the page. Otherwise, the size is known at the end. */
         meta->pixelRect.size = measureRange_Text(d->preFont, meta->contents).bounds.size;
@@ -876,7 +878,7 @@ static void addImage_Typesetter_(iTypesetter *d, iMediaId media, const iGmMediaI
         !isCover && !archiveEntryPath_GmDocument_(doc, linkUrl_GmDocument(doc, run->linkId));
     run->bounds.pos = d->pos;
     run->bounds.size.x = doc->size.x;
-    const float aspect = (float) imgSize.y / (float) imgSize.x;
+    const float aspect = iMin(1000.0f, (float) imgSize.y / (float) iMax(1, imgSize.x));
     run->bounds.size.y = doc->size.x * aspect;
     /* Extend the image to full width, including outside margin, if the viewport
        is narrow enough. */
@@ -892,9 +894,8 @@ static void addImage_Typesetter_(iTypesetter *d, iMediaId media, const iGmMediaI
         gap_UI / 2 * activeDocPrefs_App()->zoomPercent.value / 100.0f);
     if (width_Rect(run->visBounds) > maxSize.x) {
         /* Don't scale the image up too much. */
-        run->visBounds.size.y =
-            run->visBounds.size.y * maxSize.x / width_Rect(run->visBounds);
         run->visBounds.size.x = maxSize.x;
+        run->visBounds.size.y = maxSize.x * aspect;
         run->visBounds.pos.x  = run->bounds.size.x / 2 - width_Rect(run->visBounds) / 2;
         run->bounds.size.y    = run->visBounds.size.y;
     }
@@ -913,7 +914,7 @@ static void addImage_Typesetter_(iTypesetter *d, iMediaId media, const iGmMediaI
                               (hasInfo ? 2 * lineHeight_Text(paragraph_FontId) : 0) - linkHeight;
         if (height_Rect(run->visBounds) > maxHeight && maxHeight > 0) {
             run->visBounds.size.x =
-                width_Rect(run->visBounds) * maxHeight / height_Rect(run->visBounds);
+                (int64_t) width_Rect(run->visBounds) * maxHeight / height_Rect(run->visBounds);
             run->visBounds.size.y = maxHeight;
             run->visBounds.pos.x  = run->bounds.pos.x + width_Rect(run->bounds) / 2 -
                                     width_Rect(run->visBounds) / 2;
@@ -1306,7 +1307,7 @@ void beginAt_Typesetter_(iTypesetter *d, const char *lineStart) {
     const size_t     offset = lineStart - constBegin_String(&doc->source);
     begin_Typesetter_(d);
     d->isAtTop     = iFalse;
-    d->contentLine = (iRangecc){ lineStart - 1, lineStart - 1 };
+    d->contentLine = offset ? (iRangecc){ lineStart - 1, lineStart - 1 } : iNullRange;
     d->pos         = zero_I2();
     if (doc->format != plainText_SourceFormat && !doc->flags.isNex) {
         d->preId = preBefore_GmDocument_(doc, lineStart);
