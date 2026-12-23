@@ -230,6 +230,28 @@ const iString *downloadDir_App(void) {
     return collect_String(cleaned_Path(&app_.prefs.strings[downloadDir_PrefsString]));
 }
 
+const iString *safeFileName_App(const iString *name) {
+    /* The name may come from a server, so it must not affect the directory of the path. */
+    iString *safe = collectNew_String();
+    iConstForEach(String, i, name) {
+        const iChar ch = i.value;
+        if (ch < 0x20 || ch == 0x7f) {
+            continue;
+        }
+        const iBool isReserved =
+            ch < 0x80 && strchr(isWindows_Platform() ? "/\\:*?\"<>|" : "/\\", (int) ch);
+        appendChar_String(safe, isReserved ? '_' : ch);
+    }
+    /* Leading "~" might be interpreted as a reference to a home directory. */
+    while (startsWith_String(safe, "~")) {
+        remove_Block(&safe->chars, 0, 1);
+    }
+    if (isEmpty_String(safe) || !cmp_String(safe, ".") || !cmp_String(safe, "..")) {
+        setCStr_String(safe, "pagecontent");
+    }
+    return safe;
+}
+
 const iString *fileNameForUrl_App(const iString *url, const iString *mime) {
     /* Figure out a file name from the URL. */
     iUrl parts;
@@ -258,10 +280,6 @@ const iString *fileNameForUrl_App(const iString *url, const iString *mime) {
             setRange_String(name, fn);
         }
     }
-    if (startsWith_String(name, "~")) {
-        /* This might be interpreted as a reference to a home directory. */
-        remove_Block(&name->chars, 0, 1);
-    }
     if (lastIndexOfCStr_String(name, ".") == iInvalidPos) {
         /* TODO: Needs the inverse of `mediaTypeFromFileExtension_String()`. */
         /* No extension specified in URL. */
@@ -272,10 +290,12 @@ const iString *fileNameForUrl_App(const iString *url, const iString *mime) {
             appendCStr_String(name, ".txt");
         }
         else if (startsWith_String(mime, "image/")) {
-            appendCStr_String(name, cstr_String(mime) + 6);
+            const char *subtype = cstr_String(mime) + 6;
+            appendCStr_String(name, ".");
+            appendRange_String(name, (iRangecc){ subtype, subtype + strcspn(subtype, "; ") });
         }
     }
-    return name;
+    return safeFileName_App(name);
 }
 
 const iString *downloadPathForUrl_App(const iString *url, const iString *mime) {
