@@ -62,7 +62,19 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #   define LAGRANGE_RASTER_FORMAT   SDL_PIXELFORMAT_RGBA8888
 #endif
 
-#define STBTT_assert(cond) ((void) 0) /* malformed fonts must not abort */
+static void *allocPadded_(size_t size) {
+    /* stb_truetype may peek at the vertex following the last one. */
+    const size_t padding = 32;
+    char *ptr = size <= INT32_MAX ? malloc(size + padding) : NULL;
+    if (ptr) {
+        memset(ptr + size, 0, padding);
+    }
+    return ptr;
+}
+
+#define STBTT_assert(cond)       ((void) 0) /* malformed fonts must not abort */
+#define STBTT_malloc(size, user) ((void) (user), allocPadded_(size))
+#define STBTT_free(ptr, user)    ((void) (user), free(ptr))
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 
@@ -137,6 +149,76 @@ static iBool isTableValid_(const iBlock *data, size_t fontStart, const char *tag
     return *pos_out && *length_out >= minLength;
 }
 
+static iBool skipCffIndex_(stbtt__buf *d) {
+    if (d->size - d->cursor < 2) {
+        return iFalse;
+    }
+    const int count = stbtt__buf_get16(d);
+    if (count) {
+        const int offsetSize = stbtt__buf_get8(d);
+        if (offsetSize < 1 || offsetSize > 4) {
+            return iFalse;
+        }
+        const int start = d->cursor + (count + 1) * offsetSize - 1; /* offsets begin from 1 */
+        if (start >= d->size) {
+            return iFalse;
+        }
+        stbtt__buf_skip(d, count * offsetSize);
+        const uint32_t length = stbtt__buf_get(d, offsetSize);
+        if (length < 1 || length > (uint32_t) (d->size - start)) {
+            return iFalse;
+        }
+        stbtt__buf_seek(d, start + length);
+    }
+    return iTrue;
+}
+
+static iBool skipCffIndexAt_(stbtt__buf *d, size_t pos) {
+    if (pos > (size_t) d->size) {
+        return iFalse;
+    }
+    stbtt__buf_seek(d, pos);
+    return skipCffIndex_(d);
+}
+
+static iBool isValidCffPrivate_(stbtt__buf cff, stbtt__buf fontDict) {
+    uint32_t sizeAndPos[2] = { 0, 0 };
+    uint32_t subrs         = 0;
+    stbtt__dict_get_ints(&fontDict, 18, 2, sizeAndPos);
+    if (!sizeAndPos[0] || !sizeAndPos[1]) {
+        return iTrue;
+    }
+    stbtt__buf dict = stbtt__buf_range(&cff, sizeAndPos[1], sizeAndPos[0]);
+    if (!dict.size) {
+        return iFalse; /* out of bounds */
+    }
+    stbtt__dict_get_ints(&dict, 19, 1, &subrs);
+    return !subrs || skipCffIndexAt_(&cff, (size_t) sizeAndPos[1] + subrs);
+}
+
+static iBool isValidCff_(const uint8_t *bytes, size_t length) {
+    /* stbtt_InitFont() does not know the size of the table. */
+    stbtt__buf cff = stbtt__new_buf(bytes, length);
+    if (!skipCffIndexAt_(&cff, bytes[2]) /* names */) {
+        return iFalse;
+    }
+    const int topPos = cff.cursor;
+    if (!skipCffIndex_(&cff)) {
+        return iFalse;
+    }
+    stbtt__buf topDict = stbtt__cff_index_get(
+        stbtt__buf_range(&cff, topPos, cff.cursor - topPos), 0);
+    if (!skipCffIndex_(&cff) /* strings */ || !skipCffIndex_(&cff) /* global subrs */) {
+        return iFalse;
+    }
+    uint32_t glyphs = 0, fontDicts = 0, fdSelect = 0;
+    stbtt__dict_get_ints(&topDict, 17, 1, &glyphs);
+    stbtt__dict_get_ints(&topDict, 0x100 | 36, 1, &fontDicts);
+    stbtt__dict_get_ints(&topDict, 0x100 | 37, 1, &fdSelect);
+    return glyphs && fdSelect <= length && isValidCffPrivate_(cff, topDict) &&
+           (!fontDicts || skipCffIndexAt_(&cff, fontDicts)) && skipCffIndexAt_(&cff, glyphs);
+}
+
 static iBool isValidFont_(const iBlock *data, int colIndex, int *offset_out) {
     /* stb_truetype does not do any bounds checking. */
     uint8_t     *bytes = iConstCast(uint8_t *, constData_Block(data));
@@ -193,8 +275,8 @@ static iBool isValidFont_(const iBlock *data, int colIndex, int *offset_out) {
         4 * numMetrics + 2 * (numGlyphs - numMetrics) > hmtxLen) {
         return iFalse;
     }
-    size_t glyf, glyfLen, loca, locaLen;
-    if (isTableValid_(data, start, "glyf", 1, &glyf, &glyfLen)) {
+    size_t glyf, glyfLen, loca, locaLen, cff, cffLen;
+    if (isTableValid_(data, start, "glyf", 0, &glyf, &glyfLen)) {
         const iBool isLong = ttUSHORT(bytes + head + 50) != 0;
         if (!isTableValid_(data, start, "loca", (isLong ? 4 : 2) * (numGlyphs + 1),
                            &loca, &locaLen)) {
@@ -208,8 +290,83 @@ static iBool isValidFont_(const iBlock *data, int colIndex, int *offset_out) {
             }
         }
     }
+    else if (!isTableValid_(data, start, "CFF ", 4, &cff, &cffLen) ||
+             !isValidCff_(bytes + cff, cffLen)) {
+        return iFalse;
+    }
     *offset_out = start;
     return iTrue;
+}
+
+#define maxParts_Outline_   256
+#define maxExtent_Outline_  4096.0f /* pixels */
+
+static iBool isValidOutline_(const iStbFontData *d, int glyphIndex, int *numParts) {
+    /* This matches how stb_truetype reads the outline. */
+    const stbtt_fontinfo *info = &d->stbInfo;
+    if (info->cff.size) {
+        return iTrue; /* bounds are checked when drawing */
+    }
+    const int offset = stbtt__GetGlyfOffset(info, glyphIndex);
+    if (offset < 0) {
+        return iTrue; /* nothing to draw */
+    }
+    if (d->glyfEnd - offset < 10 || ++(*numParts) > maxParts_Outline_) {
+        return iFalse;
+    }
+    uint8_t       *pos         = info->data + offset;
+    const uint8_t *end         = info->data + d->glyfEnd;
+    const int      numContours = ttSHORT(pos);
+    pos += 10;
+    if (numContours < 0) {
+        for (int flags = 0x20; flags & 0x20; ) {
+            if (end - pos < 4) {
+                return iFalse;
+            }
+            flags = ttUSHORT(pos);
+            const int part = ttUSHORT(pos + 2);
+            const int size = 4 + (flags & 0x1 ? 4 : 2) +
+                             (flags & 0x8 ? 2 : flags & 0x40 ? 4 : flags & 0x80 ? 8 : 0);
+            if (!(flags & 0x2) /* matching points are not supported */ || end - pos < size ||
+                !isValidOutline_(d, part, numParts)) {
+                return iFalse;
+            }
+            pos += size;
+        }
+        return iTrue;
+    }
+    if (numContours == 0) {
+        return iTrue;
+    }
+    if (end - pos < 2 * numContours + 2) {
+        return iFalse;
+    }
+    int numPoints = 0;
+    for (int i = 0; i < numContours; i++, pos += 2) {
+        const int last = ttUSHORT(pos);
+        if (last < numPoints) {
+            return iFalse;
+        }
+        numPoints = last + 1;
+    }
+    const int instructionLen = ttUSHORT(pos);
+    pos += 2;
+    if (end - pos < instructionLen) {
+        return iFalse;
+    }
+    pos += instructionLen;
+    int coordLen = 0;
+    while (numPoints > 0) {
+        if (end - pos < 1 || (*pos & 0x8 && end - pos < 2)) {
+            return iFalse;
+        }
+        const int flags = *pos++;
+        const int count = 1 + (flags & 0x8 ? *pos++ : 0);
+        coordLen += count * ((flags & 0x2 ? 1 : flags & 0x10 ? 0 : 2) +
+                             (flags & 0x4 ? 1 : flags & 0x20 ? 0 : 2));
+        numPoints -= count;
+    }
+    return numPoints == 0 && end - pos >= coordLen;
 }
 
 void allocData_FontFile(iFontFile *d) {
@@ -221,6 +378,16 @@ void allocData_FontFile(iFontFile *d) {
     if (!stbtt_InitFont(&bd->stbInfo, constData_Block(&d->sourceData), offset)) {
         free(bd);
         return;
+    }
+    if (bd->stbInfo.cff.size) {
+        const uint8_t *end = bd->stbInfo.cff.data + tableLength_(bd->stbInfo.data, offset, "CFF ");
+        bd->stbInfo.cff.size = end - bd->stbInfo.cff.data;
+        if (bd->stbInfo.fdselect.size) {
+            bd->stbInfo.fdselect.size = end - bd->stbInfo.fdselect.data;
+        }
+    }
+    else {
+        bd->glyfEnd = bd->stbInfo.glyf + tableLength_(bd->stbInfo.data, offset, "glyf");
     }
     stbtt_GetFontVMetrics(&bd->stbInfo, &d->ascent, &d->descent, NULL);
     stbtt_GetCodepointHMetrics(&bd->stbInfo, 'M', &d->emAdvance, NULL);
@@ -265,6 +432,7 @@ float scaleForPixelHeight_FontFile(const iFontFile *d, int pixelHeight) {
 
 uint8_t *rasterizeGlyph_FontFile(const iFontFile *d, float xScale, float yScale, float xShift,
                                  uint32_t glyphIndex, int *w, int *h) {
+    /* The outline must have been checked by measureGlyph_FontFile(). */
     return stbtt_GetGlyphBitmapSubpixel(
         &stbData_FontFile(d)->stbInfo, xScale, yScale, xShift, 0.0f, glyphIndex, w, h, 0, 0);
 }
@@ -272,8 +440,26 @@ uint8_t *rasterizeGlyph_FontFile(const iFontFile *d, float xScale, float yScale,
 void measureGlyph_FontFile(const iFontFile *d, uint32_t glyphIndex,
                            float xScale, float yScale, float xShift,
                            int *x0, int *y0, int *x1, int *y1) {
-    stbtt_GetGlyphBitmapBoxSubpixel(
-        &stbData_FontFile(d)->stbInfo, glyphIndex, xScale, yScale, xShift, 0.0f, x0, y0, x1, y1);
+    /* Malformed and oversized glyphs are considered empty. */
+    const iStbFontData *bd = stbData_FontFile(d);
+    int numParts = 0;
+    int left, bottom, right, top;
+    *x0 = *y0 = *x1 = *y1 = 0;
+    if (!isValidOutline_(bd, glyphIndex, &numParts) ||
+        !stbtt_GetGlyphBox(&bd->stbInfo, glyphIndex, &left, &bottom, &right, &top)) {
+        return;
+    }
+    const float box[4] = { left * xScale + xShift, top * -yScale,
+                           right * xScale + xShift, bottom * -yScale };
+    iForIndices(i, box) {
+        if (!(iAbs(box[i]) <= maxExtent_Outline_)) { /* may be NaN */
+            return;
+        }
+    }
+    *x0 = (int) floorf(box[0]);
+    *y0 = (int) floorf(box[1]);
+    *x1 = (int) ceilf(box[2]);
+    *y1 = (int) ceilf(box[3]);
 }
 
 int glyphAdvance_FontFile(const iFontFile *d, uint32_t glyphIndex) {
@@ -331,31 +517,6 @@ void resetFontCache_Text(iText *d) {
     setCurrent_Text(d); /* some routines rely on the global `activeText_` pointer */
     resetCache_StbText_((iStbText *) d);
     setCurrent_Text(oldActive);
-}
-
-static SDL_Palette *glyphPalette_(void) {
-    return prefs_App()->fontSmoothing ? current_StbText_()->grayscale
-                                      : current_StbText_()->blackAndWhite;
-}
-
-static SDL_Surface *rasterizeGlyph_Font_(const iFont *d, uint32_t glyphIndex, float xShift) {
-    int w, h;
-    uint8_t *bmp = rasterizeGlyph_FontFile(d->font.file, d->xScale, d->yScale, xShift, glyphIndex,
-                                           &w, &h);
-    SDL_Surface *surface8 =
-        SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_INDEX8, bmp, w);
-    SDL_SetSurfaceBlendMode(surface8, SDL_BLENDMODE_NONE);
-    SDL_SetSurfacePalette(surface8, glyphPalette_());
-#if LAGRANGE_RASTER_DEPTH != 8
-    /* Convert to the cache format. */
-    SDL_Surface *surf = SDL_ConvertSurface(surface8, LAGRANGE_RASTER_FORMAT);
-    SDL_SetSurfaceBlendMode(surf, SDL_BLENDMODE_NONE);
-    free(bmp);
-    SDL_DestroySurface(surface8);
-    return surf;
-#else
-    return surface8;
-#endif
 }
 
 void allocate_Font_(iRasterFont *d, iGlyph *glyph, int hoff) {

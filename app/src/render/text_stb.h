@@ -36,6 +36,7 @@ typedef struct {
     hb_font_t *hbFont;
 #   endif
     stbtt_fontinfo stbInfo;
+    int            glyfEnd; /* end offset of the TrueType outlines */
 } iStbFontData;
 
 iLocalDef iStbFontData *stbData_FontFile(const iFontFile *d) {
