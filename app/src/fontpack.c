@@ -307,6 +307,16 @@ static iBlock *readFile_FontPack_(const iFontPack *d, const iString *path) {
 
 static const char *styles_[max_FontStyle] = { "regular", "italic", "light", "semibold", "bold" };
 
+static float scaleValue_(const iTomlValue *value, float maxValue) {
+    const float num = (float) number_TomlValue(value);
+    return num > 0.1f ? iMin(num, maxValue) : 0.1f; /* handles NaN, too */
+}
+
+static float offsetValue_(const iTomlValue *value) {
+    const float num = (float) number_TomlValue(value);
+    return num > -10.0f ? iMin(num, 10.0f) : -10.0f;
+}
+
 void handleIniKeyValue_FontPack_(void *context, const iString *table, const iString *key,
                                  const iTomlValue *value) {
     iFontPack *d = context;
@@ -327,26 +337,24 @@ void handleIniKeyValue_FontPack_(void *context, const iString *table, const iStr
         d->loadSpec->priority = (int) value->value.int64;
     }
     else if (!cmp_String(key, "height")) {
-        d->loadSpec->heightScale[0] = d->loadSpec->heightScale[1] =
-            iMin(2.0f, (float) number_TomlValue(value));
+        d->loadSpec->heightScale[0] = d->loadSpec->heightScale[1] = scaleValue_(value, 2.0f);
     }
     else if (!cmp_String(key, "glyphscale")) {
-        d->loadSpec->glyphScale[0] = d->loadSpec->glyphScale[1] = (float) number_TomlValue(value);
+        d->loadSpec->glyphScale[0] = d->loadSpec->glyphScale[1] = scaleValue_(value, 10.0f);
     }
     else if (!cmp_String(key, "voffset")) {
-        d->loadSpec->vertOffsetScale[0] = d->loadSpec->vertOffsetScale[1] =
-            (float) number_TomlValue(value);
+        d->loadSpec->vertOffsetScale[0] = d->loadSpec->vertOffsetScale[1] = offsetValue_(value);
     }
     else if (startsWith_String(key, "ui.") || startsWith_String(key, "doc.")) {
         const int scope = startsWith_String(key, "ui.") ? 0 : 1;
         if (endsWith_String(key, ".height")) {
-            d->loadSpec->heightScale[scope] = iMin(2.0f, (float) number_TomlValue(value));
+            d->loadSpec->heightScale[scope] = scaleValue_(value, 2.0f);
         }
         if (endsWith_String(key, ".glyphscale")) {
-            d->loadSpec->glyphScale[scope] = (float) number_TomlValue(value);
+            d->loadSpec->glyphScale[scope] = scaleValue_(value, 10.0f);
         }
         else if (endsWith_String(key, ".voffset")) {
-            d->loadSpec->vertOffsetScale[scope] = (float) number_TomlValue(value);
+            d->loadSpec->vertOffsetScale[scope] = offsetValue_(value);
         }
     }
     else if (!cmp_String(key, "override") && value->type == boolean_TomlType) {
@@ -401,8 +409,13 @@ void handleIniKeyValue_FontPack_(void *context, const iString *table, const iStr
                         set_String(&ff->id, fontFileId);
                         ff->colIndex = colIndex;
                         load_FontFile_(ff, data);
-                        pushBack_ObjectList(fonts_.files, ff); /* centralized ownership */
-                        iRelease(ff);
+                        if (ff->data || isTerminal_Platform()) {
+                            pushBack_ObjectList(fonts_.files, ff); /* centralized ownership */
+                            iRelease(ff);
+                        }
+                        else {
+                            iReleasePtr(&ff); /* not a valid font */
+                        }
                     }
                 }
                 d->loadSpec->styles[i] = ref_Object(ff);
@@ -857,8 +870,13 @@ void init_Fonts(const char *userDir) {
                     font = new_FontFile();
                     load_FontFile_(font, data);
                     set_String(&font->id, entryPath);
-                    pushBack_ObjectList(fonts_.files, font); /* centralized ownership */
-                    iRelease(font);
+                    if (font->data || isTerminal_Platform()) {
+                        pushBack_ObjectList(fonts_.files, font); /* centralized ownership */
+                        iRelease(font);
+                    }
+                    else {
+                        iReleasePtr(&font); /* not a valid font */
+                    }
                     delete_Block(data);
                 }
                 iRelease(f);
@@ -1218,7 +1236,8 @@ void install_Fonts(const iString *packId, const iBlock *data) {
     remove_StringSet(prefs_App()->disabledFontPacks, packId);
     iFonts *d = &fonts_;
     iFile *f = new_File(collect_String(concatCStr_Path(
-        userFontsDirectory_Fonts_(d), format_CStr("%s.fontpack", cstr_String(packId)))));
+        userFontsDirectory_Fonts_(d),
+        format_CStr("%s.fontpack", cstr_String(safeFileName_App(packId))))));
     if (open_File(f, writeOnly_FileMode)) {
         write_File(f, data);
     }
@@ -1230,7 +1249,11 @@ void install_Fonts(const iString *packId, const iBlock *data) {
 
 void installFontFile_Fonts(const iString *fileName, const iBlock *data) {
     iFonts *d = &fonts_;
-    iFile *f = new_File(collect_String(concat_Path(userFontsDirectory_Fonts_(d), fileName)));
+    iString *safeName = collect_String(copy_String(safeFileName_App(fileName)));
+    if (!endsWithCase_String(safeName, ".ttf")) {
+        appendCStr_String(safeName, ".ttf");
+    }
+    iFile *f = new_File(collect_String(concat_Path(userFontsDirectory_Fonts_(d), safeName)));
     if (open_File(f, writeOnly_FileMode)) {
         write_File(f, data);
     }
