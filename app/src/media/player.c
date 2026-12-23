@@ -70,6 +70,8 @@ enum iDecoderType {
     opus_DecoderType,
 };
 
+#define maxFreq_ContentSpec     768000
+
 struct Impl_ContentSpec {
     enum iDecoderType type;
     SDL_AudioFormat   inputFormat;
@@ -220,7 +222,13 @@ static enum iDecoderStatus decodeVorbis_Decoder_(iDecoder *d) {
         int consumed;
         d->vorbis = stb_vorbis_open_pushdata(
             constData_Block(input), (int) size_Block(input), &consumed, &error, NULL);
+        if (d->vorbis &&
+            stb_vorbis_get_info(d->vorbis).channels != (int) d->output.numChannels) {
+            stb_vorbis_close(d->vorbis);
+            d->vorbis = NULL;
+        }
         if (!d->vorbis) {
+            unlock_Mutex(&d->input->mtx);
             return needMoreInput_DecoderStatus;
         }
         d->inputPos += consumed;
@@ -297,7 +305,7 @@ static enum iDecoderStatus decodeVorbis_Decoder_(iDecoder *d) {
 
 #if defined (LAGRANGE_ENABLE_MPG123)
 static const char *mpegStr_(const mpg123_string *str) {
-    return str ? str->p : "";
+    return str && str->p ? str->p : "";
 }
 #endif
 
@@ -340,11 +348,12 @@ enum iDecoderStatus decodeMpeg_Decoder_(iDecoder *d) {
             buffer[i] *= gain;
         }
         pushBackN_Array(&d->pendingOutput, buffer, bytesRead / 2 / d->output.numChannels);
-        if (rc == MPG123_NEED_MORE) {
+        if (rc != MPG123_OK && rc != MPG123_NEW_FORMAT) {
+            /* Also in case of an error, since the same input would just fail again. */
             status = needMoreInput_DecoderStatus;
             break;
         }
-        else if (rc == MPG123_DONE || bytesRead == 0) {
+        else if (bytesRead == 0) {
             break;
         }
     }
@@ -375,8 +384,8 @@ enum iDecoderStatus decodeMpeg_Decoder_(iDecoder *d) {
 static int readOpus_(void *stream, unsigned char *ptr, int nbytes) {
     iDecoder     *d     = stream;
     const iBlock *input = &d->input->data;
-    const size_t  avail = size_Block(input) - d->inputPos;
-    const size_t  n     = iMin(avail, nbytes);
+    const size_t  avail = d->inputPos < size_Block(input) ? size_Block(input) - d->inputPos : 0;
+    const size_t  n     = iMin(avail, (size_t) iMax(nbytes, 0));
     const char   *dataPtr = constData_Block(input);
     memcpy(ptr, dataPtr + d->inputPos, n);
     d->inputPos += n;
@@ -384,27 +393,13 @@ static int readOpus_(void *stream, unsigned char *ptr, int nbytes) {
 }
 
 static int seekOpus_(void *stream, opus_int64 offset, int whence) {
-    iDecoder     *d     = stream;
-    const iBlock *input = &d->input->data;
-    const size_t  avail = size_Block(input);
-    const size_t  pos   = d->inputPos;
-    switch (whence) {
-        case SEEK_SET:
-            d->inputPos = offset;
-            break;
-        case SEEK_CUR:
-            if (pos + offset > avail || PTRDIFF_MAX - offset < pos) {
-                return -1;
-            }
-            d->inputPos += offset;
-            break;
-        case SEEK_END:
-            if (avail <= pos + offset || PTRDIFF_MAX - pos < offset || -offset > pos) {
-                return -1;
-            }
-            d->inputPos = size_Block(input) + offset;
-            break;
+    iDecoder        *d    = stream;
+    const opus_int64 size = size_Block(&d->input->data);
+    const opus_int64 base = whence == SEEK_SET ? 0 : whence == SEEK_CUR ? d->inputPos : size;
+    if (offset < -base || offset > size - base) {
+        return -1;
     }
+    d->inputPos = base + offset;
     return 0;
 }
 
@@ -456,18 +451,20 @@ static enum iDecoderStatus decodeOpus_Decoder_(iDecoder *d) {
     d->opusLastInputSize = size_Block(input);
     while (size_Array(&d->pendingOutput) < d->output.count) {
         float       buffer[4096];
-        const int   samplePerCh  = op_read_float(d->opus, buffer, iElemCount(buffer), NULL);
+        /* Always stereo, because the number of channels may vary inside the stream. */
+        const int   samplePerCh  = op_read_float_stereo(d->opus, buffer, iElemCount(buffer));
         const float gain         = d->gain;
-        const int   totalSamples = samplePerCh * d->output.numChannels;
-//        assert (samplePerCh >= 0);
-        for (size_t i = 0; i < totalSamples; i++) {
-            buffer[i] *= gain;
+        if (samplePerCh == OP_HOLE) {
+            continue; /* some data was missing or corrupt */
         }
-        pushBackN_Array(&d->pendingOutput, buffer, samplePerCh);
-        if (totalSamples == 0) {
+        if (samplePerCh <= 0) {
             status = needMoreInput_DecoderStatus;
             break;
         }
+        for (int i = 0; i < samplePerCh * 2; i++) {
+            buffer[i] *= gain;
+        }
+        pushBackN_Array(&d->pendingOutput, buffer, samplePerCh);
     }
     unlock_Mutex(&d->input->mtx);
 
@@ -708,7 +705,7 @@ static iContentSpec detectContentSpec_Player_(const iPlayer *d) {
         int16_t blockAlign = 0;
         while (!atEnd_Buffer(buf)) {
             readData_Buffer(buf, 4, magic);
-            const size_t size = read32_Stream(is);
+            const size_t size = readU32_Stream(is);
             if (memcmp(magic, "fmt ", 4) == 0) {
                 if (size != 16 && size != 18) {
                     return content;
@@ -741,6 +738,10 @@ static iContentSpec detectContentSpec_Player_(const iPlayer *d) {
                 if (bitsPerSample == 24 && blockAlign != 3 * numChannels) {
                     return content;
                 }
+                if (freq <= 0 || freq > maxFreq_ContentSpec) {
+                    return content;
+                }
+                blockAlign              = numChannels * bitsPerSample / 8;
                 content.output.freq     = freq;
                 content.output.channels = numChannels;
                 if (mode == ieeeFloat_WavFormat) {
@@ -758,11 +759,17 @@ static iContentSpec detectContentSpec_Player_(const iPlayer *d) {
                 }
             }
             else if (memcmp(magic, "data", 4) == 0) {
+                if (!content.output.freq) {
+                    return content; /* format is unknown */
+                }
                 content.inputStartPos = pos_Stream(is);
                 content.totalSamples  = (uint64_t) size / blockAlign;
                 break;
             }
             else {
+                if (size > size_Stream(is) - pos_Stream(is)) {
+                    break;
+                }
                 seek_Stream(is, pos_Stream(is) + size);
             }
         }
@@ -781,14 +788,14 @@ static iContentSpec detectContentSpec_Player_(const iPlayer *d) {
         }
         const stb_vorbis_info info = stb_vorbis_get_info(vrb);
         const int numChannels = info.channels;
-        if (numChannels != 1 && numChannels != 2) {
+        stb_vorbis_close(vrb);
+        if ((numChannels != 1 && numChannels != 2) || info.sample_rate > maxFreq_ContentSpec) {
             return content;
         }
         content.output.freq     = info.sample_rate;
         content.output.channels = numChannels;
         content.output.format   = SDL_AUDIO_F32LE;
         content.inputFormat     = SDL_AUDIO_F32LE; /* actually stb_vorbis provides floats */
-        stb_vorbis_close(vrb);
     }
     else if (content.type == mpeg_DecoderType) {
 #if defined (LAGRANGE_ENABLE_MPG123)
@@ -816,7 +823,7 @@ static iContentSpec detectContentSpec_Player_(const iPlayer *d) {
             return content;
         }
         content.output.freq     = 48000;
-        content.output.channels = head.channel_count;
+        content.output.channels = 2;
         content.inputFormat     = SDL_AUDIO_F32LE;
         content.output.format   = SDL_AUDIO_F32LE;
 #endif
@@ -836,7 +843,7 @@ static void writeOutputSamples_Player_(void *plr, SDL_AudioStream *stream, int a
     }
     iPlayer *d = plr;
     iAssert(d->decoder);
-    Uint8 *buf = SDL_stack_alloc(Uint8, additionalAmount);
+    Uint8 *buf = malloc(additionalAmount);
     if (!buf) {
         return;
     }
@@ -856,7 +863,7 @@ static void writeOutputSamples_Player_(void *plr, SDL_AudioStream *stream, int a
     signal_Condition(&d->decoder->output.moreNeeded);
     unlock_Mutex(&d->decoder->outputMutex);
     SDL_PutAudioStreamData(stream, buf, additionalAmount);
-    SDL_stack_free(buf);
+    free(buf);
 }
 
 int numActiveSDLAudio_Player(void) {
@@ -969,10 +976,7 @@ void updateSourceData_Player(iPlayer *d, const iString *mimeType, const iBlock *
                portion; the new data has some additional data available at the end. */
             const size_t oldSize = size_Block(&input->data);
             const size_t newSize = size_Block(data);
-            if (input->isComplete) {
-#if !defined (iPlatformAndroidMobile)
-                iAssert(newSize == oldSize);
-#endif
+            if (input->isComplete || newSize <= oldSize) {
                 break;
             }
             /* The old parts cannot have changed. */
@@ -980,7 +984,7 @@ void updateSourceData_Player(iPlayer *d, const iString *mimeType, const iBlock *
                appending here will cause a copy-on-write detach to occur. */
             appendData_Block(&input->data, constBegin_Block(data) + oldSize, newSize - oldSize);
 #if defined (iPlatformAndroidMobile)
-            if (d->androidPlayer && newSize > oldSize) {
+            if (d->androidPlayer) {
                 /* New chunk of data is passed to Java. */
                 appendData_AndroidAudioPlayer(d->androidPlayer,
                                               constBegin_Block(data) + oldSize,
