@@ -245,6 +245,9 @@ iDefineObjectConstructionArgs(GmRequest, (iGmCerts *certs), certs)
 iDefineAudienceGetter(GmRequest, updated)
 iDefineAudienceGetter(GmRequest, finished)
 
+#define maxGeminiHeaderSize_GmRequest_  1024
+#define maxSpartanHeaderSize_GmRequest_ 65536 /* not limited by the specification */
+
 static void sanitizeMeta_(iString *meta) {
     /* Control characters like \v (color escape) have special meaning in UI text. */
     char *dst = data_Block(&meta->chars);
@@ -308,7 +311,16 @@ static int processIncomingData_GmRequest_(iGmRequest *d, const iBlock *data) {
         appendCStrN_String(&resp->meta, constData_Block(data), size_Block(data));
         /* Check if the header line is complete. */
         size_t endPos = indexOfCStr_String(&resp->meta, "\r\n");
-        if (endPos != iInvalidPos) {
+        if (iMin(endPos, size_String(&resp->meta)) >
+            maxGeminiHeaderSize_GmRequest_ + 3 /* code */) {
+            /* The Gemini "tech overview" caps <META> at 1024 bytes; formal specification leaves
+               it currently undefined. */
+            clear_String(&resp->meta);
+            resp->statusCode = invalidHeader_GmStatusCode;
+            d->state         = finished_GmRequestState;
+            notifyDone       = iTrue;
+        }
+        else if (endPos != iInvalidPos) {
             /* Move remainder to the body. */
             setData_Block(&resp->body,
                           constBegin_String(&resp->meta) + endPos + 2,
@@ -349,14 +361,6 @@ static int processIncomingData_GmRequest_(iGmRequest *d, const iBlock *data) {
                 d->isRespFiltered = iFalse;
                 notifyUpdate = (beginRawProxyResponse_GmRequest_(d) & 1) != 0;
             }
-        }
-        else if (size_String(&resp->meta) > 1024) {
-            /* The Gemini "tech overview" caps <META> at 1024 bytes; formal specification leaves
-               it currently undefined. */
-            clear_String(&resp->meta);
-            resp->statusCode = invalidHeader_GmStatusCode;
-            d->state         = finished_GmRequestState;
-            notifyDone       = iTrue;
         }
     }
     else if (d->state == receivingBody_GmRequestState) {
@@ -572,7 +576,13 @@ static void plainSocketDisconnected_GmRequest_(iGmRequest *d, iSocket *socket) {
     iBool notify = iFalse;
     lock_Mutex(d->mtx);
     initCurrent_Time(&d->resp->when);
-    if (d->state != failure_GmRequestState) {
+    if (d->state == receivingHeader_GmRequestState) {
+        d->state = failure_GmRequestState;
+        d->resp->statusCode = incompleteHeader_GmStatusCode;
+        clear_String(&d->resp->meta);
+        notify = iTrue;
+    }
+    else if (d->state != failure_GmRequestState) {
         d->state = finished_GmRequestState;
         notify = iTrue;
     }
@@ -633,7 +643,14 @@ static int processSpartanData_GmRequest_(iGmRequest *d, const iBlock *data) {
     if (d->state == receivingHeader_GmRequestState) {
         append_Block(&d->resp->meta.chars, data);
         size_t crlf = indexOfCStr_String(&d->resp->meta, "\r\n");
-        if (crlf != iInvalidPos) {
+        if (iMin(crlf, size_String(&d->resp->meta)) >
+            maxSpartanHeaderSize_GmRequest_ + 2 /* code */) {
+            clear_String(&d->resp->meta);
+            d->resp->statusCode = invalidHeader_GmStatusCode;
+            d->state            = finished_GmRequestState;
+            notifyDone          = iTrue;
+        }
+        else if (crlf != iInvalidPos) {
             setData_Block(&d->resp->body, constBegin_String(&d->resp->meta) + crlf + 2,
                           size_Block(&d->resp->meta.chars) - crlf - 2);
             if (!isEmpty_Block(&d->resp->body)) {

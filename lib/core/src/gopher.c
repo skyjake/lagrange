@@ -253,6 +253,13 @@ void deinit_Gopher(iGopher *d) {
     iReleasePtr(&d->socket);
 }
 
+static const iString *requestText_Gopher_(iRangecc encoded) {
+    /* A line break would allow a link to add requests of its own. */
+    iString *text = collect_String(urlDecode_String(collectNewRange_String(encoded)));
+    truncate_Block(&text->chars, strcspn(cstr_String(text), "\r\n"));
+    return text;
+}
+
 void open_Gopher(iGopher *d, const iString *url) {
     iUrl parts;
     init_Url(&parts, url);
@@ -272,8 +279,7 @@ void open_Gopher(iGopher *d, const iString *url) {
     else {
         d->type = '1';
     }
-    const iString *reqPath =
-        collect_String(urlDecode_String(collectNewRange_String(parts.path)));
+    const iString *reqPath = requestText_Gopher_(parts.path);
     if (d->type == '7' && isEmpty_Range(&parts.query) && !contains_String(reqPath, '\t')) {
         /* Ask for the query parameters first. */
         d->needQueryArgs = iTrue;
@@ -329,8 +335,7 @@ void open_Gopher(iGopher *d, const iString *url) {
         iAssert(*parts.query.start == '?');
         parts.query.start++;
         appendData_Block(&d->request, "\t", 1);
-        const iString *reqQuery =
-            collect_String(urlDecode_String(collectNewRange_String(parts.query)));
+        const iString *reqQuery = requestText_Gopher_(parts.query);
         appendData_Block(&d->request, cstr_String(reqQuery), size_String(reqQuery));
     }
     appendData_Block(&d->request, "\r\n", 2);
