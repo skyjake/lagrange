@@ -831,6 +831,7 @@ iFontRun *makeOrFindCachedFontRun_(iRasterText *d, const iFontRunArgs *runArgs,
     iForIndices(i, d->cachedFontRuns) {
         if (d->cachedFontRuns[i] &&
             d->cachedFontRuns[i]->textCrc32 == crc &&
+            size_Range(&d->cachedFontRuns[i]->attrText.source) == size_Range(&text) &&
             equal_FontRunArgs(runArgs, &d->cachedFontRuns[i]->args)) {
             d->cachedFontRuns[i]->attrText.source = text;
             fontRunCacheHits_++;

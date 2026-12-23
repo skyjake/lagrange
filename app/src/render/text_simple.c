@@ -128,6 +128,7 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
     const int   xposLimit   = (wrap && wrap->maxWidth ? orig.x + wrap->maxWidth : 0);
     const enum iRunMode mode        = args->mode;
     const char *        lastWordEnd = args->text.start;
+    const char *        lineStart   = args->text.start;
     SDL_Renderer *render = current_Text()->render;
 #if defined (LAGRANGE_ENABLE_STB_TRUETYPE) || defined (LAGRANGE_ENABLE_FREETYPE)
     SDL_Texture *cache = currentRaster_Text_()->grayscaleCache.texture;
@@ -247,6 +248,7 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
                     break;
                 }
                 lastWordEnd = NULL;
+                lineStart   = chPos;
                 xpos = xposExtend = orig.x;
                 ypos += d->font.height;
                 prevCh[0] = ch;
@@ -348,7 +350,7 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
                 advance = wordAdvances[hyph];
                 wrap->isHyphenBreak_out = iTrue;
             }
-            else if (lastWordEnd && lastWordEnd > args->text.start &&
+            else if (lastWordEnd && lastWordEnd > lineStart &&
                      wrap->mode == word_WrapTextMode) {
                 wrapPos = skipSpace_CStr(lastWordEnd); /* go back */
                 wrapPos = iMin(wrapPos, args->text.end);
@@ -365,7 +367,7 @@ static void runSimple_Font_(iFont *d, const iRunArgs *args) {
             xpos = xposExtend = orig.x;
             ypos += d->font.height;
             prevCh[0] = prevCh[1] = 0;
-            chPos = wrapPos;
+            chPos = lineStart = wrapPos;
             continue;
         }
         const int yLineMax = ypos + d->font.height;

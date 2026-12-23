@@ -62,6 +62,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #   define LAGRANGE_RASTER_FORMAT   SDL_PIXELFORMAT_RGBA8888
 #endif
 
+#define STBTT_assert(cond) ((void) 0) /* malformed fonts must not abort */
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 
@@ -116,11 +117,111 @@ void deinit_StbText(iStbText *d) {
 /*----------------------------------------------------------------------------------------------*/
 /* Backend font metrics API (called from fontpack.c). */
 
+static size_t tableLength_(uint8_t *bytes, size_t fontStart, const char *tag) {
+    const size_t numTables = ttUSHORT(bytes + fontStart + 4);
+    for (size_t i = 0; i < numTables; i++) {
+        uint8_t *entry = bytes + fontStart + 12 + 16 * i;
+        if (!memcmp(entry, tag, 4)) {
+            return ttULONG(entry + 12);
+        }
+    }
+    return 0;
+}
+
+static iBool isTableValid_(const iBlock *data, size_t fontStart, const char *tag, size_t minLength,
+                           size_t *pos_out, size_t *length_out) {
+    /* The table directory itself must have been validated. */
+    uint8_t *bytes = iConstCast(uint8_t *, constData_Block(data));
+    *pos_out    = stbtt__find_table(bytes, fontStart, tag);
+    *length_out = tableLength_(bytes, fontStart, tag);
+    return *pos_out && *length_out >= minLength;
+}
+
+static iBool isValidFont_(const iBlock *data, int colIndex, int *offset_out) {
+    /* stb_truetype does not do any bounds checking. */
+    uint8_t     *bytes = iConstCast(uint8_t *, constData_Block(data));
+    const size_t size  = size_Block(data);
+    if (size < 12 || colIndex < 0 ||
+        (!memcmp(bytes, "ttcf", 4) && 12 + 4 * ((size_t) colIndex + 1) > size)) {
+        return iFalse;
+    }
+    const int start = stbtt_GetFontOffsetForIndex(bytes, colIndex);
+    if (start < 0 || (size_t) start + 12 > size) {
+        return iFalse;
+    }
+    const size_t dirPos    = (size_t) start + 12;
+    const size_t numTables = ttUSHORT(bytes + start + 4);
+    if (dirPos + 16 * numTables > size) {
+        return iFalse;
+    }
+    for (size_t i = 0; i < numTables; i++) {
+        uint8_t     *entry  = bytes + dirPos + 16 * i;
+        const size_t pos    = ttULONG(entry + 8);
+        const size_t length = ttULONG(entry + 12);
+        if (pos > size || length > size - pos || pos > INT32_MAX) {
+            return iFalse;
+        }
+    }
+    size_t cmap, cmapLen, head, headLen, hhea, hheaLen, hmtx, hmtxLen, maxp, maxpLen;
+    if (!isTableValid_(data, start, "cmap", 4, &cmap, &cmapLen) ||
+        !isTableValid_(data, start, "head", 54, &head, &headLen) ||
+        !isTableValid_(data, start, "hhea", 36, &hhea, &hheaLen) ||
+        !isTableValid_(data, start, "hmtx", 4, &hmtx, &hmtxLen) ||
+        !isTableValid_(data, start, "maxp", 6, &maxp, &maxpLen)) {
+        return iFalse;
+    }
+    /* Character map subtables. */
+    const size_t numMaps = ttUSHORT(bytes + cmap + 2);
+    if (4 + 8 * numMaps > cmapLen) {
+        return iFalse;
+    }
+    for (size_t i = 0; i < numMaps; i++) {
+        const size_t pos = ttULONG(bytes + cmap + 4 + 8 * i + 4);
+        if (pos + 16 > cmapLen) {
+            return iFalse;
+        }
+        uint8_t     *map    = bytes + cmap + pos;
+        const size_t length = ttUSHORT(map) >= 8 ? ttULONG(map + 4) : ttUSHORT(map + 2);
+        if (ttUSHORT(map) != 14 && length > cmapLen - pos) {
+            return iFalse;
+        }
+    }
+    /* Glyph metrics and locations. */
+    const size_t numGlyphs  = ttUSHORT(bytes + maxp + 4);
+    const size_t numMetrics = ttUSHORT(bytes + hhea + 34);
+    if (!numMetrics || numMetrics > numGlyphs ||
+        4 * numMetrics + 2 * (numGlyphs - numMetrics) > hmtxLen) {
+        return iFalse;
+    }
+    size_t glyf, glyfLen, loca, locaLen;
+    if (isTableValid_(data, start, "glyf", 1, &glyf, &glyfLen)) {
+        const iBool isLong = ttUSHORT(bytes + head + 50) != 0;
+        if (!isTableValid_(data, start, "loca", (isLong ? 4 : 2) * (numGlyphs + 1),
+                           &loca, &locaLen)) {
+            return iFalse;
+        }
+        for (size_t i = 0; i <= numGlyphs; i++) {
+            const size_t pos = isLong ? ttULONG(bytes + loca + 4 * i)
+                                      : 2 * (size_t) ttUSHORT(bytes + loca + 2 * i);
+            if (pos > glyfLen) {
+                return iFalse;
+            }
+        }
+    }
+    *offset_out = start;
+    return iTrue;
+}
+
 void allocData_FontFile(iFontFile *d) {
-    iStbFontData *bd = malloc(sizeof(iStbFontData));
-    const size_t offset = stbtt_GetFontOffsetForIndex(constData_Block(&d->sourceData),
-                                                      d->colIndex);
-    stbtt_InitFont(&bd->stbInfo, constData_Block(&d->sourceData), offset);
+    int offset;
+    if (!isValidFont_(&d->sourceData, d->colIndex, &offset)) {
+        return;
+    }
+    iStbFontData *bd = calloc(1, sizeof(iStbFontData));
+    if (!stbtt_InitFont(&bd->stbInfo, constData_Block(&d->sourceData), offset)) {
+        free(bd);
+        return;
+    }
     stbtt_GetFontVMetrics(&bd->stbInfo, &d->ascent, &d->descent, NULL);
     stbtt_GetCodepointHMetrics(&bd->stbInfo, 'M', &d->emAdvance, NULL);
 #if defined (LAGRANGE_ENABLE_HARFBUZZ)

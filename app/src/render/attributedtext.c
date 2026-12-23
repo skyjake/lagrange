@@ -109,14 +109,14 @@ static void prepare_AttributedText_(iAttributedText *d, int overrideBaseDir, iCh
                 u32 = overrideChar;
             }
             pushBack_Array(&d->logical, &u32);
+            /* Remember the byte offset to each character. We will need this to communicate
+               back the wrapped UTF-8 ranges. */
+            pushBack_Array(&d->logicalToSourceOffset, &(int){ ch - d->source.start });
             length++;
             if (length == d->maxLen) {
                 /* TODO: Check the combining class; only count base characters here. */
                 break;
             }
-            /* Remember the byte offset to each character. We will need this to communicate
-               back the wrapped UTF-8 ranges. */
-            pushBack_Array(&d->logicalToSourceOffset, &(int){ ch - d->source.start });
             ch += len;
         }
         iBool bidiOk = iFalse;
