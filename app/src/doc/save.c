@@ -168,7 +168,8 @@ iBool handleSaveCommand_DocumentWidget(iDocumentWidget *d, const char *cmd) {
                     const iString *tmpPath = temporaryPathForUrl_App(d->mod.url, &d->fetch->sourceMime);
                     if (saveToFile_(tmpPath, &d->fetch->sourceContent, &d->fetch->sourceMime, iFalse)) {
                         postCommandf_Root(w->root, "!open default:1 mime:%s url:%s",
-                                          cstr_String(&d->fetch->sourceMime),
+                                          cstr_Rangecc(mediaTypeWithoutParameters_Rangecc(
+                                              range_String(&d->fetch->sourceMime))),
                                           cstrCollect_String(makeFileUrl_String(tmpPath)));
                     }
                 }
