@@ -33,6 +33,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 
 iDeclareType(Media);
 
+#define maxPixels_Jpegxl    ((uint64_t) 1 << 28)
+
 typedef uint16_t iGmLinkId;
 
 struct Impl_Jpegxl {
@@ -91,8 +93,7 @@ void init_StatefulJxlDecoder(iStatefulJxlDecoder *d, iGmLinkId linkId, int wante
 void deinit_StatefulJxlDecoder(iStatefulJxlDecoder *d) {
     JxlDecoderDestroy(d->decoder);
     JxlResizableParallelRunnerDestroy(d->opaqueRunner);
-    if (d->blockHandle)
-        clear_Block(d->blockHandle);
+    delete_Block(d->blockHandle);
     free(d->buffer);
 }
 
@@ -129,6 +130,10 @@ static uint8_t *loadJxl_(iJpegxl *jxl, const iBlock *data, iInt2 *imSize, iGmLin
         if (isPartial) insert_Map(jxl->jxlDecoderMap, &d->node);
     }
 
+    if (size_Block(data) < d->nSeenBytes) {
+        goto err; /* not the same data any more */
+    }
+
     // add refcount s.t. data is not freed until decoder is done
     set_Block(d->blockHandle, data);
 
@@ -146,6 +151,11 @@ static uint8_t *loadJxl_(iJpegxl *jxl, const iBlock *data, iInt2 *imSize, iGmLin
                     fprintf(stderr, "[media] JxlDecoderGetBasicInfo failed\n");
                     goto err;
                 }
+                if (info.xsize == 0 || info.ysize == 0 ||
+                    info.xsize > maxPixels_Jpegxl / info.ysize) {
+                    fprintf(stderr, "[media] JXL image has unsupported dimensions\n");
+                    goto err;
+                }
                 d->imSize = init_I2(info.xsize, info.ysize);
                 JxlResizableParallelRunnerSetThreads(
                     d->opaqueRunner,
@@ -157,7 +167,12 @@ static uint8_t *loadJxl_(iJpegxl *jxl, const iBlock *data, iInt2 *imSize, iGmLin
                     fprintf(stderr, "JxlDecoderImageOutBufferSize failed\n");
                     goto err;
                 }
-                d->buffer = realloc(d->buffer, d->bufferSize);
+                free(d->buffer);
+                d->buffer = calloc(1, d->bufferSize);
+                if (!d->buffer) {
+                    d->bufferSize = 0;
+                    goto err;
+                }
                 if (JXL_DEC_SUCCESS !=
                     JxlDecoderSetImageOutBuffer(d->decoder, &format, d->buffer, d->bufferSize)) {
                     fprintf(stderr, "JxlDecoderSetImageOutBuffer failed\n");
@@ -173,12 +188,14 @@ static uint8_t *loadJxl_(iJpegxl *jxl, const iBlock *data, iInt2 *imSize, iGmLin
                 d->nSeenBytes = size_Block(d->blockHandle) - JxlDecoderReleaseInput(d->decoder);
                 clear_Block(d->blockHandle);
 
-                if (status != JXL_DEC_NEED_MORE_INPUT ||
-                    JXL_DEC_SUCCESS == JxlDecoderFlushImage(d->decoder)) {
+                if (d->buffer && (status != JXL_DEC_NEED_MORE_INPUT ||
+                                  JXL_DEC_SUCCESS == JxlDecoderFlushImage(d->decoder))) {
                     printf("[media] flushed jxl after %zu bytes\n", d->nSeenBytes);
                     *imSize = d->imSize;
                     imgData = malloc(d->bufferSize);
-                    memcpy(imgData, d->buffer, d->bufferSize);
+                    if (imgData) {
+                        memcpy(imgData, d->buffer, d->bufferSize);
+                    }
                 }
 
                 goto ret;

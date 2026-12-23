@@ -115,7 +115,7 @@ static void applyImageStyle_(enum iImageStyle style, iInt2 size, uint8_t *imgDat
         return;
     }
     uint8_t *pos       = imgData;
-    size_t   numPixels = size.x * size.y;
+    size_t   numPixels = (size_t) size.x * size.y;
     float    brighten  = 0.0f;
     if (style == bgFg_ImageStyle) {
         iColor dark  = get_Color(tmBackground_ColorId);
@@ -180,9 +180,10 @@ static iBool makeImageTexture_Media_(iMedia *media, iGmImage *d, iBool isPartial
         }
     }
 #endif
+    SDL_DestroyTexture(d->texture);
+    d->texture = NULL;
     if (!imgData) {
-        d->size    = zero_I2();
-        d->texture = NULL;
+        d->size = zero_I2();
     }
     else {
         applyImageStyle_(activeDocPrefs_App()->imageStyle.value, d->size, imgData);
@@ -208,15 +209,15 @@ static iBool makeImageTexture_Media_(iMedia *media, iGmImage *d, iBool isPartial
                 scaled.y = iMax(1, (int) (scaled.y * factor));
             }
             if (scaled.x > maxSize.x) {
-                scaled.y = scaled.y * maxSize.x / scaled.x;
+                scaled.y = iMax(1, (int) ((int64_t) scaled.y * maxSize.x / scaled.x));
                 scaled.x = maxSize.x;
             }
             if (scaled.y > maxSize.y) {
-                scaled.x = scaled.x * maxSize.y / scaled.y;
+                scaled.x = iMax(1, (int) ((int64_t) scaled.x * maxSize.y / scaled.y));
                 scaled.y = maxSize.y;
             }
             if (!isEqual_I2(scaled, d->size)) {
-                uint8_t *scaledImgData = malloc(scaled.x * scaled.y * 4);
+                uint8_t *scaledImgData = malloc((size_t) scaled.x * scaled.y * 4);
                 stbir_resize_uint8_linear(imgData,
                                           d->size.x, d->size.y, 4 * d->size.x,
                                           scaledImgData,
@@ -348,10 +349,11 @@ void deinit_GmDownload(iGmDownload *d) {
 static void writeToFile_GmDownload_(iGmDownload *d, const iBlock *data) {
     const static unsigned rateInterval_ = 1000;
     iAssert(d->file);
-    writeData_File(d->file,
-                   constBegin_Block(data) + d->numBytes,
-                   size_Block(data) - d->numBytes);
+    if (size_Block(data) < d->numBytes) {
+        return; /* data was replaced; keep what was received */
+    }
     const size_t newBytes = size_Block(data) - d->numBytes;
+    writeData_File(d->file, constBegin_Block(data) + d->numBytes, newBytes);
     d->numBytes = size_Block(data);
     d->rateNumBytes += newBytes;
     const uint32_t now = SDL_GetTicks();
