@@ -104,7 +104,7 @@ iBool isUnread_FeedEntry(const iFeedEntry *d) {
 
 /*----------------------------------------------------------------------------------------------*/
 
-static int requestTimeoutSeconds_FeedJob_ = 10.0f;
+static const int requestTimeoutSeconds_FeedJob_ = 6;
 
 struct Impl_FeedJob {
     iString     url;
@@ -192,8 +192,8 @@ struct Impl_Feeds {
     iTime     lastRefreshedAt;
     iThread * worker;
     iBool     stopWorker;
-    iBool     isShuffled; /* queue jobs in random order */
     iCondition *wakeup; /* signaled when the worker should stop */
+    iAtomicInt isBackground; /* limited time available */
     iAtomicInt isPaused;
     iAtomicInt numResumes;
     iPtrArray jobs; /* pending */
@@ -1044,7 +1044,7 @@ static iThreadResult fetch_Feeds_(iThread *thread) {
                 }
             }
         }
-        wait_Feeds_(d, 0.5);
+        wait_Feeds_(d, value_Atomic(&d->isBackground) ? 0.05 : 0.5);
         if (isStopping_Feeds_(d)) break;
         if (value_Atomic(&d->isPaused)) {
             continue; /* results are checked after resuming */
@@ -1182,7 +1182,8 @@ static iBool startWorker_Feeds_(iFeeds *d) {
         }
         pushBack_PtrArray(&d->jobs, job);
     }
-    if (d->isShuffled) {
+    if (value_Atomic(&d->isBackground)) {
+        /* There may not be enough time for all the feeds, so don't always favor the same ones. */
         iFeedJob **jobs = data_Array(&d->jobs);
         for (size_t i = size_PtrArray(&d->jobs); i > 1; i--) {
             const size_t other = iRandoms(0, i);
@@ -1403,6 +1404,7 @@ void init_Feeds(const char *saveDir) {
     init_IntSet(&d->previouslyCheckedFeeds);
     iZap(d->lastRefreshedAt);
     d->worker = NULL;
+    set_Atomic(&d->isBackground, iFalse);
     set_Atomic(&d->isPaused, iFalse);
     set_Atomic(&d->numResumes, 0);
     init_PtrArray(&d->jobs);
@@ -1461,15 +1463,14 @@ void refresh_Feeds(void) {
 
 iBool refreshAndWait_Feeds(void) {
     iFeeds *d = &feeds_;
-    /* There may not be enough time for all the feeds, so don't always favor the same ones. */
-    d->isShuffled = iTrue;
+    set_Atomic(&d->isBackground, iTrue);
     const iBool isStarted = startWorker_Feeds_(d);
-    d->isShuffled = iFalse;
     if (isStarted) {
         join_Thread(d->worker);
         iReleasePtr(&d->worker);
         stopWorker_Feeds_(d); /* cleanup */
     }
+    set_Atomic(&d->isBackground, iFalse);
     return isStarted;
 }
 
@@ -1478,6 +1479,7 @@ iBool refreshWhilePaused_Feeds(void) {
     if (!isInitialized_Feeds_(d)) {
         return iFalse;
     }
+    set_Atomic(&d->isBackground, iTrue);
     if (exchange_Atomic(&d->isPaused, iFalse)) {
         add_Atomic(&d->numResumes, 1);
     }
@@ -1512,6 +1514,7 @@ void pause_Feeds(void) {
 void resume_Feeds(void) {
     iFeeds *d = &feeds_;
     if (isInitialized_Feeds_(d)) {
+        set_Atomic(&d->isBackground, iFalse);
         if (exchange_Atomic(&d->isPaused, iFalse)) {
             add_Atomic(&d->numResumes, 1);
         }
