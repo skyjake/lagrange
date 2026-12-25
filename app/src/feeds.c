@@ -1490,6 +1490,10 @@ void setCancelled_Feeds(iBool isCancelled) {
     set_Atomic(&isCancelled_Feeds_, isCancelled);
 }
 
+iBool isCancelled_Feeds(void) {
+    return value_Atomic(&isCancelled_Feeds_) != 0;
+}
+
 void maybeRefresh_Feeds(void) {
     iFeeds *d = &feeds_;
     const int interval = prefs_App()->feedInterval;

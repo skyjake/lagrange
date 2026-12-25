@@ -68,6 +68,7 @@ static const double failureBackoff_Sync_      = 10 * 60; /* seconds */
 static const int    maxAttempts_Sync_         = 3;
 static const double requestTimeout_Sync_      = 30;      /* seconds */
 static const double quitTimeout_Sync_         = 4;       /* seconds; when the app is closing */
+static const double backgroundTimeout_Sync_   = 6;       /* seconds */
 static const double minTransferRate_Sync_     = 10000;   /* bytes per second */
 static const double recentWindow_Sync_        = 24 * 3600; /* seconds of recent changes kept */
 static const double recentDelay_Sync_         = 60;      /* seconds from a change to uploading */
@@ -137,6 +138,7 @@ struct Impl_Sync {
     iBool        isResetPending;   /* disabled while running */
     iBool        isBlocking;       /* worker runs in the calling thread */
     iBool        isBackgroundTask;
+    iBool        isBackground;     /* limited time available */
     double       requestTimeout;
     SDL_TimerID  recentTimer;
     iBool        isApplying;
@@ -835,6 +837,20 @@ static iRangecc host_Sync_(const iSync *d, uint16_t *port_out) {
     return parts.host;
 }
 
+static iBool waitForFinished_Sync_(const iSync *d, iTlsRequest *req, double timeout) {
+    if (!d->isBackground) {
+        return waitForFinishedTimeout_TlsRequest(req, timeout);
+    }
+    iTime started;
+    initCurrent_Time(&started);
+    while (elapsedSeconds_Time(&started) < timeout && !isCancelled_Feeds()) {
+        if (waitForFinishedTimeout_TlsRequest(req, 0.1)) {
+            return iTrue;
+        }
+    }
+    return iFalse;
+}
+
 static iBool request_Sync_(iSync *d, const iString *requestUrl, const iBlock *body,
                            int *status_out, iString *meta_out, iBlock *body_out) {
     uint16_t       port;
@@ -853,7 +869,7 @@ static iBool request_Sync_(iSync *d, const iString *requestUrl, const iBlock *bo
     const double timeout = (d->requestTimeout > 0 ? d->requestTimeout : requestTimeout_Sync_) +
                            size_Block(content) / minTransferRate_Sync_;
     iBool ok = iFalse;
-    if (!waitForFinishedTimeout_TlsRequest(req, timeout)) {
+    if (!waitForFinished_Sync_(d, req, timeout)) {
         cancel_TlsRequest(req);
         set_String(&d->error, collectNewCStr_String(cstr_Lang("sync.error.timeout")));
     }
@@ -1656,6 +1672,11 @@ static void finishRecent_Sync_(iSync *d) {
     if (d->isBlocking) {
         return;
     }
+    if (d->isBackground) {
+        d->isBackground   = iFalse;
+        d->requestTimeout = 0;
+    }
+    notify_App("sync.recent.finished");
     if (d->isFullPending) {
         start_Sync_(d, d->isFullPendingManual);
     }
@@ -1784,7 +1805,7 @@ void deinit_Sync(void) {
         }
     }
 #if defined (iPlatformDesktop)
-    else if (canSyncRecent_Sync_(d)) {
+    else if (!d->isBackground && canSyncRecent_Sync_(d)) {
         /* Last chance to upload local changes. */
         const iTime edit    = pendingEdit_Sync_(d);
         iBool       isReady = iTrue;
@@ -1866,6 +1887,31 @@ void enterBackground_Sync(void) {
         return;
     }
     startRecent_Sync_(d, iFalse);
+}
+
+static void startBackgroundRecent_Sync_(iSync *d, iBool isBlocking) {
+    if (!d->worker && !value_Atomic(&d->isRunning) && canSyncRecent_Sync_(d)) {
+        d->isBackground   = iTrue;
+        d->requestTimeout = backgroundTimeout_Sync_;
+        startRecent_Sync_(d, isBlocking);
+    }
+}
+
+void syncRecentAndWait_Sync(void) {
+    startBackgroundRecent_Sync_(&sync_, iTrue);
+}
+
+iBool syncRecentSuspended_Sync(void) {
+    iSync *d = &sync_;
+    if (!d->mtx) {
+        return iFalse;
+    }
+    startBackgroundRecent_Sync_(d, iFalse);
+    if (!d->worker) {
+        d->isBackground   = iFalse;
+        d->requestTimeout = 0;
+    }
+    return d->worker && d->mode == recent_SyncMode;
 }
 
 static const char *timeText_Sync_(const iTime *time) {

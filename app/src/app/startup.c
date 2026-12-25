@@ -1067,12 +1067,21 @@ iBool refreshFeeds_App(int argc, char **argv, iNewFeedEntriesFunc handler) {
         load_Bookmarks(d->bookmarks, dataDir_App_());
         load_Visited(d->visited, dataDir_App_());
         init_Feeds(dataDir_App_());
-        iFeedSnapshot *old = new_FeedSnapshot();
+        iFeedSnapshot   *old        = new_FeedSnapshot();
+        const iPtrArray *newEntries = collectNew_PtrArray();
         if (refreshAndWait_Feeds()) {
+            newEntries = listNewEntries_FeedSnapshot(old);
+            if (!isEmpty_PtrArray(newEntries) && isEnabled_Sync()) {
+                /* Some of these may have been read on another device. */
+                init_Sync(dataDir_App_());
+                syncRecentAndWait_Sync();
+                deinit_Sync();
+                newEntries = listNewEntries_FeedSnapshot(old);
+            }
             save_Bookmarks(d->bookmarks, dataDir_App_()); /* URLs may have been redirected */
             save_Visited(d->visited, dataDir_App_());
         }
-        handler(listNewEntries_FeedSnapshot(old));
+        handler(newEntries);
         delete_FeedSnapshot(old);
         deinit_Feeds();
         deinitData_App_(d);

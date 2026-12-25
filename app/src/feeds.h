@@ -62,6 +62,7 @@ void    pause_Feeds             (void); /* app moved to background */
 void    resume_Feeds            (void); /* retries requests interrupted by the pause */
 iBool   refreshWhilePaused_Feeds(void); /* call `pause_Feeds` again when finished */
 void    setCancelled_Feeds      (iBool isCancelled); /* may be called in any thread */
+iBool   isCancelled_Feeds       (void);
 iBool   isRefreshing_Feeds      (void);
 void    remapBookmarkIds_Feeds  (const iArray *idMappings); /* SyncIdMapping elements */
 void    removeEntries_Feeds     (uint32_t feedBookmarkId);

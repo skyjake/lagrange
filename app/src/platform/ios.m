@@ -27,6 +27,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "app.h"
 #include "bookmarks.h"
 #include "feeds.h"
+#include "sync.h"
 #include <lagrange/core.h>
 #include <lagrange/gmutil.h>
 #include "media/player.h"
@@ -962,6 +963,7 @@ static iBool            isAppStarted_; /* UI is being used */
 static BGTask          *feedRefreshTask_;
 static iThread         *feedRefreshThread_; /* when the UI hasn't been started */
 static iFeedSnapshot   *feedSnapshot_;      /* when the app is suspended */
+static iBool            isFeedSyncing_;     /* checking what has been read elsewhere */
 static dispatch_group_t feedNotifyGroup_;   /* notifications being added */
 static NSString        *pendingEntryUrl_;   /* opened after launch */
 
@@ -1147,16 +1149,31 @@ static void beginFeedRefresh_(BGTask *task) {
     completeFeedRefreshTask_();
 }
 
+static void finishFeedRefresh_(void) {
+    if (isSuspended_App()) {
+        handleNewFeedEntries_(listNewEntries_FeedSnapshot(feedSnapshot_));
+    }
+    delete_FeedSnapshot(feedSnapshot_);
+    feedSnapshot_  = NULL;
+    isFeedSyncing_ = iFalse;
+    setCancelled_Feeds(iFalse);
+    completeFeedRefreshTask_();
+}
+
 static iBool handleFeedRefreshCommand_(const char *cmd) {
-    if (feedSnapshot_ && equal_Command(cmd, "feeds.update.finished")) {
+    if (feedSnapshot_ && !isFeedSyncing_ && equal_Command(cmd, "feeds.update.finished")) {
         if (isSuspended_App()) {
             pause_Feeds();
-            handleNewFeedEntries_(listNewEntries_FeedSnapshot(feedSnapshot_));
+            isFeedSyncing_ = !isEmpty_PtrArray(listNewEntries_FeedSnapshot(feedSnapshot_)) &&
+                             syncRecentSuspended_Sync();
         }
-        delete_FeedSnapshot(feedSnapshot_);
-        feedSnapshot_ = NULL;
-        setCancelled_Feeds(iFalse);
-        completeFeedRefreshTask_();
+        if (!isFeedSyncing_) {
+            finishFeedRefresh_();
+        }
+        return iTrue;
+    }
+    if (isFeedSyncing_ && equal_Command(cmd, "sync.recent.finished")) {
+        finishFeedRefresh_();
         return iTrue;
     }
     return iFalse;

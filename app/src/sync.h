@@ -37,3 +37,8 @@ iBool           isRunning_Sync      (void); /* may be called in any thread */
 iTime           lastCheckTime_Sync  (void); /* last time the server was successfully contacted */
 void            enterBackground_Sync(void); /* the app may be suspended soon */
 iString *       statusText_Sync     (void);
+
+/* Recent changes can be synced while the app is in the background, for example to find out
+   what has been read on other devices. `setCancelled_Feeds` interrupts these. */
+void            syncRecentAndWait_Sync  (void); /* no event loop needed */
+iBool           syncRecentSuspended_Sync(void); /* notifies "sync.recent.finished" if started */
