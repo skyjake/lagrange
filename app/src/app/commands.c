@@ -1130,7 +1130,8 @@ iBool handleCommand_App(const char *cmd) {
         if (d->prefs.showReleaseNotes) {
             makeDocumentDialog_Widget(collectNewCStr_String("about:version"),
                                       popup_DocumentDialogFlag | uiTheme_DocumentDialogFlag |
-                                          delayed_DocumentDialogFlag);
+                                          delayed_DocumentDialogFlag |
+                                          showAfterUpgradesToggle_DocumentDialogFlag);
         }
         return iTrue;
     }

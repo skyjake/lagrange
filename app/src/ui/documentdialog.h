@@ -31,6 +31,7 @@ enum iDocumentDialogFlags {
     popup_DocumentDialogFlag   = iBit(1), /* mobile: not full screen; closes instead of going back */
     uiTheme_DocumentDialogFlag = iBit(2), /* document uses UI fonts and colors */
     delayed_DocumentDialogFlag = iBit(3), /* shown after a short delay */
+    showAfterUpgradesToggle_DocumentDialogFlag = iBit(4), /* mobile: popup only */
 };
 
 iDeclareWidgetClass(DocumentDialog)

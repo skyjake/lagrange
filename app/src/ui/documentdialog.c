@@ -49,6 +49,7 @@ struct Impl_DocumentDialog {
     iLabelWidget          *newTab;
     iSimpleDocumentWidget *doc;
     iWidget               *buttons; /* desktop only */
+    iWidget               *footer; /* mobile only */
 };
 
 iDefineObjectConstructionArgs(DocumentDialog, (const iString *url, int flags), url, flags)
@@ -109,6 +110,7 @@ void init_DocumentDialog(iDocumentDialog *d, const iString *url, int flags) {
     d->back    = NULL;
     d->newTab  = NULL;
     d->buttons = NULL;
+    d->footer  = NULL;
     if (deviceType_App() != desktop_AppDeviceType) {
         /* Back and opening the page in a tab. Desktop uses dialog buttons instead. */
         d->header = addChildFlags_Widget(w, iClob(new_Widget()), 0);
@@ -146,15 +148,34 @@ void init_DocumentDialog(iDocumentDialog *d, const iString *url, int flags) {
                                       newTabLinks_SimpleDocumentWidgetFlag |
                                       keyScrolling_SimpleDocumentWidgetFlag,
                                   iTrue);
+    const iBool hasToggle = (flags & showAfterUpgradesToggle_DocumentDialogFlag) != 0;
     if (deviceType_App() == desktop_AppDeviceType) {
-        const iMenuItem actions[] = {
-            { "${menu.opentab}", 0, 0, "docdlg.newtab" },
-            { "---" },
-            { "${close}", 0, 0, "docdlg.close" },
-        };
-        d->buttons = addChild_Widget(w, iClob(makeDialogButtons_Widget(actions, iElemCount(actions))));
+        iArray actions;
+        init_Array(&actions, sizeof(iMenuItem));
+        pushBack_Array(&actions, &(iMenuItem){ "${menu.opentab}", 0, 0, "docdlg.newtab" });
+        if (hasToggle) {
+            pushBack_Array(&actions, &(iMenuItem){ "${releasenotes.show}" });
+            pushBack_Array(&actions, &(iMenuItem){ "!prefs.releasenotes" }); /* toggle */
+        }
+        pushBack_Array(&actions, &(iMenuItem){ "---" });
+        pushBack_Array(&actions, &(iMenuItem){ "${close}", 0, 0, "docdlg.close" });
+        d->buttons = addChild_Widget(
+            w, iClob(makeDialogButtons_Widget(constData_Array(&actions), size_Array(&actions))));
         setPadding_Widget(d->buttons, 3 * gap_UI, 2 * gap_UI, 3 * gap_UI, 3 * gap_UI);
         addAction_Widget(w, SDLK_ESCAPE, 0, "docdlg.close");
+        deinit_Array(&actions);
+    }
+    else if (hasToggle) {
+        d->footer = addChildFlags_Widget(w,
+                                         iClob(new_Widget()),
+                                         arrangeVertical_WidgetFlag | arrangeHeight_WidgetFlag |
+                                             resizeWidthOfChildren_WidgetFlag);
+        makePanelItem_Mobile(
+            d->footer, &(iMenuItem){ "toggle id:prefs.releasenotes text:${releasenotes.show}" });
+        setFlags_Widget(lastChild_Widget(d->footer), borderBottom_WidgetFlag, iFalse);
+    }
+    if (hasToggle) {
+        setToggle_Widget(findChild_Widget(w, "prefs.releasenotes"), prefs_App()->showReleaseNotes);
     }
     d->request = new_GmRequest(certs_App());
     setUrl_GmRequest(d->request, url);
@@ -202,6 +223,16 @@ static void updateLayout_DocumentDialog_(iDocumentDialog *d) {
         setFixedSize_Widget(w, init_I2(width, height));
         width -= w->padding[0] + w->padding[2];
         docHeight = height - w->padding[1] - headerHgt;
+        if (d->footer) {
+            setPadding_Widget(d->footer,
+                              4 * gap_UI,
+                              2 * gap_UI,
+                              4 * gap_UI,
+                              4 * gap_UI + bottom_Rect(rect_Root(w->root)) - bottom_Rect(safe));
+            setFixedSize_Widget(d->footer, init_I2(width, -1));
+            arrange_Widget(d->footer);
+            docHeight -= height_Widget(d->footer);
+        }
     }
     else {
         /* Covers the entire root so nothing underneath needs to be drawn. */

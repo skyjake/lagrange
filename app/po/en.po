@@ -2713,6 +2713,10 @@ msgstr "Restore tabs at launch:"
 msgid "prefs.releasenotes"
 msgstr "Show release notes:"
 
+# Toggle in the Release Notes popup that is shown after the app has been upgraded.
+msgid "releasenotes.show"
+msgstr "Show after upgrades"
+
 msgid "prefs.uiscale"
 msgstr "UI scale factor:"
 
