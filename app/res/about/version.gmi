@@ -1,6 +1,7 @@
 # Release notes
 
 ## 2.0.7
+* Release Notes popups has a toggle for disabling further popups.
 * Adjusted gamepad polling for lower CPU usage.
 * Fixed: Parsing media type when opening links in the default system browser.
 * Fixed: More robust sanitization of file names based on URLs (e.g., when saving to Downloads).
