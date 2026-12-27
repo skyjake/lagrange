@@ -1020,6 +1020,19 @@ static void addNotification_(NSString *title, NSString *body, NSString *thread, 
          }];
 }
 
+static NSString *feedTitle_(const iFeedEntry *entry, const iBookmark *feed) {
+    NSString *title = nsString_(feed ? cstr_String(&feed->title) : "");
+    if (entry->isTinylog) {
+        iTinylogInfo info;
+        init_TinylogInfo(&info);
+        if (tinylogInfo_Feeds(&entry->url, &info) && !isEmpty_String(&info.author)) {
+            title = nsString_(cstr_String(&info.author));
+        }
+        deinit_TinylogInfo(&info);
+    }
+    return title;
+}
+
 static void notifyNewFeedEntries_(const iPtrArray *entries) {
     feedNotifyGroup_ = dispatch_group_create();
     if (!prefs_App()->feedNotifications || isEmpty_PtrArray(entries)) {
@@ -1036,7 +1049,7 @@ static void notifyNewFeedEntries_(const iPtrArray *entries) {
     iConstForEach(PtrArray, i, entries) {
         const iFeedEntry *entry = i.ptr;
         const iBookmark  *feed  = get_Bookmarks(bookmarks_App(), entry->bookmarkId);
-        addNotification_(nsString_(feed ? cstr_String(&feed->title) : ""),
+        addNotification_(feedTitle_(entry, feed),
                          nsString_(cstr_String(&entry->title)),
                          nsString_(feed ? cstr_String(&feed->url) : ""),
                          nsString_(cstr_String(&entry->url)));
