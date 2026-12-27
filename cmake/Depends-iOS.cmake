@@ -16,6 +16,7 @@ set (SDL3_LDFLAGS
     "-framework CoreMotion"
     "-framework Foundation"
     "-framework GameController"
+    "-framework Intents"
     "-framework MediaPlayer"
     "-framework Metal"
     "-framework OpenGLES"

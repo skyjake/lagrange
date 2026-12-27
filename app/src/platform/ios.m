@@ -55,6 +55,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #import <BackgroundTasks/BackgroundTasks.h>
 #import <CoreHaptics/CoreHaptics.h>
 #import <CoreText/CoreText.h>
+#import <Intents/Intents.h>
 #import <UIKit/UIKit.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <UserNotifications/UserNotifications.h>
@@ -1069,7 +1070,7 @@ static UIColor *uiColor_(iColor color) {
                            alpha:1.0];
 }
 
-static UNNotificationAttachment *siteIconAttachment_(const iString *url) {
+static NSData *siteIconPng_(const iString *url) {
     iColor      bg, fg;
     const iChar icon = siteTheme_GmDocument(url, &bg, &fg);
     if (!icon) {
@@ -1102,35 +1103,52 @@ static UNNotificationAttachment *siteIconAttachment_(const iString *url) {
         CTFontDrawGlyphs(font, &glyph, &pos, 1, ctx);
     }];
     CFRelease(font);
-    /* The file is moved to the system's attachment storage. */
-    NSString *name = [[NSUUID UUID].UUIDString stringByAppendingPathExtension:@"png"];
-    NSURL    *file = [[NSFileManager defaultManager].temporaryDirectory
-        URLByAppendingPathComponent:name];
-    if (![png writeToURL:file atomically:YES]) {
-        return nil;
+    return png;
+}
+
+static UNNotificationContent *messageContent_(UNNotificationContent *content, NSData *iconPng) {
+    /* The app icon can only be replaced with the avatar of a message sender. */
+    INPersonHandle *handle = [[INPersonHandle alloc] initWithValue:content.threadIdentifier
+                                                              type:INPersonHandleTypeUnknown];
+    INPerson *sender = [[INPerson alloc] initWithPersonHandle:handle
+                                               nameComponents:nil
+                                                  displayName:content.title
+                                                        image:[INImage imageWithImageData:iconPng]
+                                            contactIdentifier:nil
+                                             customIdentifier:nil];
+    INSendMessageIntent *intent =
+        [[INSendMessageIntent alloc] initWithRecipients:nil
+                                    outgoingMessageType:INOutgoingMessageTypeOutgoingMessageText
+                                                content:content.body
+                                     speakableGroupName:nil
+                                 conversationIdentifier:content.threadIdentifier
+                                            serviceName:nil
+                                                 sender:sender
+                                            attachments:nil];
+    NSError               *error   = nil;
+    UNNotificationContent *updated = [content contentByUpdatingWithProvider:intent error:&error];
+    if (!updated) {
+        NSLog(@"[Feeds] notification icon not set: %@", error);
+        return content;
     }
-    return [UNNotificationAttachment attachmentWithIdentifier:@"siteicon"
-                                                          URL:file
-                                                      options:nil
-                                                        error:nil];
+    return updated;
 }
 
 static void addNotification_(NSString *title, NSString *body, NSString *thread, NSString *url,
-                             UNNotificationAttachment *image) {
+                             NSData *iconPng) {
     UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
     content.title            = title;
     content.body             = body;
     content.threadIdentifier = thread;
     content.userInfo         = @{ entryUrlKey_: url };
-    if (image) {
-        content.attachments = @[ image ];
-    }
     dispatch_group_t group = feedNotifyGroup_;
     dispatch_group_enter(group);
     [[UNUserNotificationCenter currentNotificationCenter]
-        addNotificationRequest:[UNNotificationRequest requestWithIdentifier:url
-                                                                    content:content
-                                                                    trigger:nil]
+        addNotificationRequest:[UNNotificationRequest
+                                   requestWithIdentifier:url
+                                                 content:iconPng ? messageContent_(content, iconPng)
+                                                                 : content
+                                                 trigger:nil]
          withCompletionHandler:^(NSError *error) {
              dispatch_group_leave(group);
          }];
@@ -1170,7 +1188,7 @@ static void notifyNewFeedEntries_(const iPtrArray *entries) {
                          nsString_(cstr_String(&entry->title)),
                          nsString_(feed ? cstr_String(&feed->url) : ""),
                          nsString_(cstr_String(&entry->url)),
-                         siteIconAttachment_(&entry->url));
+                         entry->isTinylog ? siteIconPng_(&entry->url) : nil);
     }
 }
 
