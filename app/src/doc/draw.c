@@ -660,12 +660,8 @@ static void drawRun_DrawContext_(void *context, const iGmRun *run) {
 }
 
 static int drawSideRect_(iPaint *p, iRect rect) {
-    int bg = tmBannerBackground_ColorId;
-    int fg = tmBannerIcon_ColorId;
-    if (equal_Color(get_Color(bg), get_Color(tmBackground_ColorId))) {
-        bg = tmBannerIcon_ColorId;
-        fg = tmBannerBackground_ColorId;
-    }
+    int bg, fg;
+    siteIconColors_GmDocument(&bg, &fg);
     fillRect_Paint(p, rect, bg);
     return fg;
 }

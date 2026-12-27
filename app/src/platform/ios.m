@@ -27,9 +27,11 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "app.h"
 #include "bookmarks.h"
 #include "feeds.h"
+#include "gmdocument.h"
 #include "sync.h"
 #include <lagrange/core.h>
 #include <lagrange/gmutil.h>
+#include <lagrange/resources.h>
 #include "media/player.h"
 #include "render/text.h"
 #include "render/escape.h"
@@ -52,6 +54,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #import <AVFAudio/AVFAudio.h>
 #import <BackgroundTasks/BackgroundTasks.h>
 #import <CoreHaptics/CoreHaptics.h>
+#import <CoreText/CoreText.h>
 #import <UIKit/UIKit.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <UserNotifications/UserNotifications.h>
@@ -1003,12 +1006,125 @@ static void openPendingFeedEntry_(void) {
 
 static NotificationDelegate *notificationDelegate_;
 
-static void addNotification_(NSString *title, NSString *body, NSString *thread, NSString *url) {
+static CGGlyph iconGlyph_(CTFontRef font, NSString *icon) {
+    UniChar      chars[2]  = { 0, 0 };
+    CGGlyph      glyphs[2] = { 0, 0 };
+    const size_t len       = iMin(icon.length, iElemCount(chars));
+    [icon getCharacters:chars range:NSMakeRange(0, len)];
+    CTFontGetGlyphsForCharacters(font, chars, glyphs, len);
+    return glyphs[0];
+}
+
+static CTFontRef newIconFont_(NSString *icon, iBool isEmoji) {
+    /* App fonts are not available if the UI hasn't been started. */
+    static const char *paths[] = {
+        "fonts/SmolEmoji-Regular.otf", /* overrides the others */
+        NULL,                          /* system font */
+        "fonts/NotoEmoji-Regular.ttf",
+        "fonts/NotoSansSymbols2-Regular.ttf",
+        "fonts/NotoSansSymbols-Regular.ttf",
+        "fonts/NotoEmoji2025-Regular.ttf",
+    };
+    const CGFloat size  = 100.0;
+    CTFontRef     emoji = CTFontCreateWithName(CFSTR("AppleColorEmoji"), size, NULL);
+    if (prefs_App()->colorEmoji && iconGlyph_(emoji, icon)) {
+        return emoji;
+    }
+    iForIndices(i, paths) {
+        CTFontRef font = NULL;
+        if (paths[i]) {
+            const iBlock *data = dataCStr_Archive(archive_Resources(), paths[i]);
+            if (data) {
+                CTFontDescriptorRef desc = CTFontManagerCreateFontDescriptorFromData(
+                    (__bridge CFDataRef) [NSData dataWithBytes:constData_Block(data)
+                                                        length:size_Block(data)]);
+                if (desc) {
+                    font = CTFontCreateWithFontDescriptor(desc, size, NULL);
+                    CFRelease(desc);
+                }
+            }
+        }
+        else if (!isEmoji) {
+            font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, NULL);
+        }
+        if (font) {
+            if (iconGlyph_(font, icon)) {
+                CFRelease(emoji);
+                return font;
+            }
+            CFRelease(font);
+        }
+    }
+    if (iconGlyph_(emoji, icon)) {
+        return emoji;
+    }
+    CFRelease(emoji);
+    return NULL;
+}
+
+static UIColor *uiColor_(iColor color) {
+    return [UIColor colorWithRed:color.r / 255.0
+                           green:color.g / 255.0
+                            blue:color.b / 255.0
+                           alpha:1.0];
+}
+
+static UNNotificationAttachment *siteIconAttachment_(const iString *url) {
+    iColor      bg, fg;
+    const iChar icon = siteTheme_GmDocument(url, &bg, &fg);
+    if (!icon) {
+        return nil;
+    }
+    NSString *str  = nsString_(cstr_String(collect_String(newUnicodeN_String(&icon, 1))));
+    CTFontRef font = newIconFont_(str, isEmoji_Char(icon));
+    if (!font) {
+        return nil;
+    }
+    const CGGlyph glyph  = iconGlyph_(font, str);
+    const CGRect  bounds = CTFontGetBoundingRectsForGlyphs(
+        font, kCTFontOrientationHorizontal, &glyph, NULL, 1);
+    const CGFloat size  = 256.0;
+    const CGFloat scale = 0.6 * size / iMax(1.0, iMax(bounds.size.width, bounds.size.height));
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale          = 1.0;
+    format.opaque         = YES;
+    format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(size, size) format:format];
+    NSData *png = [renderer PNGDataWithActions:^(UIGraphicsImageRendererContext *context) {
+        CGContextRef ctx = context.CGContext;
+        [uiColor_(bg) setFill];
+        CGContextFillRect(ctx, CGRectMake(0, 0, size, size));
+        [uiColor_(fg) setFill];
+        CGContextTranslateCTM(ctx, size / 2, size / 2);
+        CGContextScaleCTM(ctx, scale, -scale);
+        const CGPoint pos = { -CGRectGetMidX(bounds), -CGRectGetMidY(bounds) };
+        CTFontDrawGlyphs(font, &glyph, &pos, 1, ctx);
+    }];
+    CFRelease(font);
+    /* The file is moved to the system's attachment storage. */
+    NSString *name = [[NSUUID UUID].UUIDString stringByAppendingPathExtension:@"png"];
+    NSURL    *file = [[NSFileManager defaultManager].temporaryDirectory
+        URLByAppendingPathComponent:name];
+    if (![png writeToURL:file atomically:YES]) {
+        return nil;
+    }
+    return [UNNotificationAttachment attachmentWithIdentifier:@"siteicon"
+                                                          URL:file
+                                                      options:nil
+                                                        error:nil];
+}
+
+static void addNotification_(NSString *title, NSString *body, NSString *thread, NSString *url,
+                             UNNotificationAttachment *image) {
     UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
     content.title            = title;
     content.body             = body;
     content.threadIdentifier = thread;
     content.userInfo         = @{ entryUrlKey_: url };
+    if (image) {
+        content.attachments = @[ image ];
+    }
     dispatch_group_t group = feedNotifyGroup_;
     dispatch_group_enter(group);
     [[UNUserNotificationCenter currentNotificationCenter]
@@ -1043,7 +1159,8 @@ static void notifyNewFeedEntries_(const iPtrArray *entries) {
         addNotification_(nsString_(cstr_Lang("sidebar.feeds")),
                          nsString_(formatCStrs_Lang("feeds.notify.n", size_PtrArray(entries))),
                          @"",
-                         nsString_(cstr_String(&newest->url)));
+                         nsString_(cstr_String(&newest->url)),
+                         nil);
         return;
     }
     iConstForEach(PtrArray, i, entries) {
@@ -1052,7 +1169,8 @@ static void notifyNewFeedEntries_(const iPtrArray *entries) {
         addNotification_(feedTitle_(entry, feed),
                          nsString_(cstr_String(&entry->title)),
                          nsString_(feed ? cstr_String(&feed->url) : ""),
-                         nsString_(cstr_String(&entry->url)));
+                         nsString_(cstr_String(&entry->url)),
+                         siteIconAttachment_(&entry->url));
     }
 }
 

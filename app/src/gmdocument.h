@@ -23,6 +23,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #pragma once
 
 #include <lagrange/docprefs.h>
+#include "color.h"
 #include "defs.h"
 #include "gmutil.h"
 #include "media/media.h"
@@ -319,6 +320,9 @@ void    foldPre_GmDocument              (iGmDocument *, uint16_t preId);
 iBool   toggleFootnote_GmDocument       (iGmDocument *, size_t inlineLink); /* returns True if changed */
 void    invalidatePalette_GmDocument    (iGmDocument *);
 void    makePaletteGlobal_GmDocument    (const iGmDocument *); /* copies document colors to the global palette */
+
+void    siteIconColors_GmDocument       (int *bg_out, int *fg_out); /* color IDs in the global palette */
+iChar   siteTheme_GmDocument            (const iString *url, iColor *bg_out, iColor *fg_out); /* site icon and its colors; UI not needed */
 
 /* Properties: */
 

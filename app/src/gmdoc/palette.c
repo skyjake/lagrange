@@ -1029,3 +1029,29 @@ void makePaletteGlobal_GmDocument(const iGmDocument *d) {
 void invalidatePalette_GmDocument(iGmDocument *d) {
     d->flags.isPaletteValid = iFalse;
 }
+
+void siteIconColors_GmDocument(int *bg_out, int *fg_out) {
+    *bg_out = tmBannerBackground_ColorId;
+    *fg_out = tmBannerIcon_ColorId;
+    if (equal_Color(get_Color(*bg_out), get_Color(tmBackground_ColorId))) {
+        iSwap(int, *bg_out, *fg_out);
+    }
+}
+
+iChar siteTheme_GmDocument(const iString *url, iColor *bg_out, iColor *fg_out) {
+    /* The palette of the current root must not change. */
+    iRoot *oldRoot = current_Root();
+    iRoot  paletteRoot;
+    iZap(paletteRoot);
+    setCurrent_Root(&paletteRoot);
+    iGmDocument *doc = new_GmDocument();
+    setUrl_GmDocument(doc, url);
+    int bg, fg;
+    siteIconColors_GmDocument(&bg, &fg);
+    *bg_out = get_Color(bg);
+    *fg_out = get_Color(fg);
+    const iChar icon = siteIcon_GmDocument(doc);
+    iRelease(doc);
+    setCurrent_Root(oldRoot);
+    return icon;
+}
