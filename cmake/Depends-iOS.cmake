@@ -1,5 +1,14 @@
 message (STATUS "iOS dependency directory: ${IOS_DIR}")
 
+# OpenSSL cannot use the system's trust store, so root CA certificates are bundled.
+if (NOT CACERT_PEM_PATH AND EXISTS ${IOS_DIR}/share/cacert.pem)
+    set (CACERT_PEM_PATH ${IOS_DIR}/share/cacert.pem CACHE FILEPATH
+         "Root CA cacert.pem file to include as a built-in resource" FORCE)
+endif ()
+if (NOT EXISTS "${CACERT_PEM_PATH}")
+    message (WARNING "No root CA certificates to bundle (run platform/ios-deps.sh with the cacert step)")
+endif ()
+
 find_package (the_Foundation REQUIRED)
 
 set (SDL3_FOUND YES)
