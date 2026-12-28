@@ -155,6 +155,9 @@ static void addLink_GmDocument_(iGmDocument *d, iRangecc line) {
                 if (startsWith_Rangecc(parts.path, "/7")) {
                     link->flags |= query_GmLinkFlag;
                 }
+                else if (startsWith_Rangecc(parts.path, "/0")) {
+                    link->flags |= textFile_GmLinkFlag;
+                }
             }
             else if (equalCaseFast_Rangecc(parts.scheme, "finger")) {
                 setScheme_GmLink_(link, finger_GmLinkScheme);

@@ -99,6 +99,7 @@ enum iGmLinkFlag {
     isOpen_GmLinkFlag             = iBit(16), /* currently open in a tab */
     fontpackFileExtension_GmLinkFlag = iBit(17),
     inline_GmLinkFlag             = iBit(18),
+    textFile_GmLinkFlag           = iBit(19), /* Gopher item type 0 */
 };
 
 iLocalDef enum iGmLinkScheme scheme_GmLinkFlag(int flags) {
