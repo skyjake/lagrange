@@ -15,7 +15,7 @@ source $SCRIPT_DIR/jxl-dec.sh
 source $SCRIPT_DIR/openssl-opts.sh
 OSMINVER=15.0
 OPENSSL_VER=3.5.9
-ALL_STEPS="openssl iconv unistring pcre foundation webp jxl sdl3"
+ALL_STEPS="openssl iconv unistring pcre foundation webp jxl sdl3 cacert"
 
 case "$1" in
     os)
@@ -206,6 +206,14 @@ function build_sdl3() {
     $SCRIPT_DIR/package-sdl3-ios-framework.sh $PREFIX $DIR_SDL3
 }
 
+# Root CA certificates (Mozilla's, as extracted by curl). OpenSSL cannot use the
+# system's trust store on iOS, so they are bundled with the app.
+function build_cacert() {
+    status_phase download
+    mkdir -p $PREFIX/share
+    curl -fL -o $PREFIX/share/cacert.pem https://curl.se/ca/cacert.pem
+}
+
 status_begin $BUILD_ROOT/.status $STEPS
 for step in $STEPS; do
     status_step $step
@@ -218,6 +226,7 @@ for step in $STEPS; do
         webp)       build_webp ;;
         jxl)        build_jxl ;;
         sdl3)       build_sdl3 ;;
+        cacert)     build_cacert ;;
         *)          echo "Unknown step: $step"; exit 1 ;;
     esac
 done
