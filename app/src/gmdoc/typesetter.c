@@ -595,6 +595,7 @@ static void addLinkIcon_Typesetter_(iTypesetter *d) {
                                      : link->flags & remote_GmLinkFlag ? globe
                                      : link->flags & imageFileExtension_GmLinkFlag ? image
                                      : link->flags & fontpackFileExtension_GmLinkFlag ? fontpack_Icon
+                                     : link->flags & textFile_GmLinkFlag ? file_Icon
                                      : scheme == file_GmLinkScheme     ? folder
                                                                        : arrow);
     /* TODO: List bullets needs the same centering logic. */
