@@ -1038,6 +1038,7 @@ static iBool render_DocumentView_(const iDocumentView *d, iDrawContext *ctx, iBo
                     }
                 }
                 setAnsiFlags_Text(ansiEscapes_GmDocument(d->doc));
+                setLang_Text(textLang_GmDocument(d->doc));
                 const iRangei drawRange = drawRange_DocumentView_(d, bufRange);
                 iConstForEach(PtrSet, r, d->invalidRuns) {
                     const iGmRun *run = *r.value;
@@ -1047,6 +1048,7 @@ static iBool render_DocumentView_(const iDocumentView *d, iDrawContext *ctx, iBo
                     }
                 }
                 setAnsiFlags_Text(allowAll_AnsiFlag);
+                setLang_Text(undefined_TextLang);
             }
             endTarget_Paint(p);
             if (prerenderExtra && didDraw) {

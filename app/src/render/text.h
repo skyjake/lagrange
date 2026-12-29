@@ -28,6 +28,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <SDL3/SDL_render.h>
 
 #include "font.h"
+#include "textlang.h"
 
 #define emojiVariationSelector_Char     ((iChar) 0xfe0f)
 
@@ -41,6 +42,7 @@ struct Impl_Text {
     float         contentFontSize;
     int           gap;          /* gap_Text for these fonts */
     int           ansiFlags;
+    enum iTextLang lang;        /* undefined: guessed based on each drawn text */
     int           baseFontId; /* base attributes (for restoring via escapes) */
     int           baseFgColorId;
     iString       escapeContext; /* escapes carried over from preceding text */
@@ -70,6 +72,7 @@ void    setOpacity_Text         (float opacity);
 void    setBaseAttributes_Text  (int fontId, int fgColorId); /* current "normal" text attributes */
 void    setAnsiFlags_Text       (int ansiFlags);
 void    setEscapeContext_Text   (iRangecc precedingText); /* its escapes apply to drawn text */
+void    setLang_Text            (enum iTextLang lang);
 void    setDisableColorEmoji_Text (iBool disable); /* suppresses color Emoji until set again */
 iBool   isColorEmojiDisabled_Text (void);
 int     ansiFlags_Text          (void);

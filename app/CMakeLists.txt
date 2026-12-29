@@ -278,6 +278,8 @@ set (SOURCES
     src/render/text.h
     src/render/escape.c
     src/render/escape.h
+    src/render/textlang.c
+    src/render/textlang.h
     # Document:
     src/doc/banner.c
     src/doc/banner.h

@@ -264,6 +264,7 @@ void init_GmDocument(iGmDocument *d) {
     init_String(&d->fixedTitle);
     init_String(&d->mimeType);
     init_String(&d->lang);
+    d->textLang = undefined_TextLang;
     init_String(&d->localHost);
     init_ScopeKey(&d->scopeKey);
     initCopy_DocPrefs(&d->docPrefs, activeDocPrefs_App());
@@ -1005,17 +1006,26 @@ static iBool isProbablyEnglish_GmDocument_(const iGmDocument *d) {
 }
 
 static iBool updateLangGuess_GmDocument_(iGmDocument *d) {
-    /* Returns true if hyphenated text turned out not to be English. Until the sample is
-       complete, the text is assumed to be English. */
-    if (d->flags.isLangGuessed ||
-        (size_String(&d->source) < langSampleSize_GmDocument_ && !d->flags.isSourceFinal)) {
+    /* Returns true if the layout needs to be redone. */
+    if (d->flags.isLangGuessed) {
         return iFalse;
     }
-    d->flags.isLangGuessed = iTrue;
-    d->flags.isNotEnglish  = !isProbablyEnglish_GmDocument_(d);
-    const iRangecc lang    = lang_GmDocument(d);
-    return d->flags.isNotEnglish && d->docPrefs.hyphenate.value && !d->flags.isUiDialog &&
-           isEmpty_Range(&lang);
+    const iRangecc       lang      = lang_GmDocument(d);
+    const char          *start     = constBegin_String(&d->source);
+    const size_t         size      = iMin(size_String(&d->source), langSampleSize_GmDocument_);
+    const enum iTextLang textLang  = detect_TextLang(lang, (iRangecc){ start, start + size });
+    iBool                isChanged = (textLang != d->textLang);
+    d->textLang = textLang;
+    /* The text is assumed to be English until the sample is complete. */
+    if (size == langSampleSize_GmDocument_ || d->flags.isSourceFinal) {
+        d->flags.isLangGuessed = iTrue;
+        d->flags.isNotEnglish  = !isProbablyEnglish_GmDocument_(d);
+        if (d->flags.isNotEnglish && d->docPrefs.hyphenate.value && !d->flags.isUiDialog &&
+            isEmpty_Range(&lang)) {
+            isChanged = iTrue;
+        }
+    }
+    return isChanged;
 }
 
 static void importMore_GmDocument_(iGmDocument *d) {
@@ -1232,6 +1242,7 @@ static size_t firstRunReaching_GmDocument_(const iGmDocument *d, int y) {
 void render_GmDocument(const iGmDocument *d, iRangei visRangeY, iGmDocumentRenderFunc render,
                        void *context) {
     setAnsiFlags_Text(d->ansiEscapes);
+    setLang_Text(d->textLang);
     const iGmRun *runs  = constData_Array(&d->layout);
     const size_t  num   = size_Array(&d->layout);
     const size_t  first = firstRunReaching_GmDocument_(d, visRangeY.start);
@@ -1244,6 +1255,7 @@ void render_GmDocument(const iGmDocument *d, iRangei visRangeY, iGmDocumentRende
         render(context, runs + i);
     }
     setAnsiFlags_Text(allowAll_AnsiFlag);
+    setLang_Text(undefined_TextLang);
 }
 
 static iBool isValidRun_GmDocument_(const iGmDocument *d, const iGmRun *run) {
@@ -1259,6 +1271,7 @@ const iGmRun *renderProgressive_GmDocument(const iGmDocument *d, const iGmRun *f
                                            iRangei visRangeY, iGmDocumentRenderFunc render,
                                            void *context) {
     setAnsiFlags_Text(d->ansiEscapes);
+    setLang_Text(d->textLang);
     const iGmRun *run = first;
     while (isValidRun_GmDocument_(d, run)) {
         if ((dir < 0 && bottom_Rect(run->visBounds) <= visRangeY.start) ||
@@ -1272,6 +1285,7 @@ const iGmRun *renderProgressive_GmDocument(const iGmDocument *d, const iGmRun *f
         run += dir;
     }
     setAnsiFlags_Text(allowAll_AnsiFlag);
+    setLang_Text(undefined_TextLang);
     return isValidRun_GmDocument_(d, run) ? run : NULL;
 }
 
@@ -1578,6 +1592,10 @@ const iString *title_GmDocument(const iGmDocument *d) {
 
 iRangecc lang_GmDocument(const iGmDocument *d) {
     return range_String(&d->lang);
+}
+
+enum iTextLang textLang_GmDocument(const iGmDocument *d) {
+    return d->textLang;
 }
 
 iChar siteIcon_GmDocument(const iGmDocument *d) {

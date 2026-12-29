@@ -301,6 +301,8 @@ struct Impl_FontRunArgs {
     iChar        overrideChar;
     int          ansiFlags;
     uint32_t     escapeContextCrc;
+    int          lang;         /* iTextLang; undefined: guess based on the text */
+    int          fallbackLang; /* used if guessing is inconclusive */
 };
 
 iLocalDef iBool equal_FontRunArgs(const iFontRunArgs *a, const iFontRunArgs *b) {

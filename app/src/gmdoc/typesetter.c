@@ -1280,8 +1280,10 @@ iBool beginLayout_GmDocument_(iGmDocument *doc, iBool keepTitle) {
     doc->warnings &= ~missingGlyphs_GmDocumentWarning;
     checkMissing_Text(); /* clear the flag */
     setAnsiFlags_Text(doc->ansiEscapes);
+    setLang_Text(doc->textLang);
     determinePlainTextWrapWidth_GmDocument_(doc);
     setAnsiFlags_Text(allowAll_AnsiFlag);
+    setLang_Text(undefined_TextLang);
     return iTrue;
 }
 
@@ -1353,6 +1355,7 @@ iBool typesetLines_Typesetter_(iTypesetter *d, int minHeight, double maxSeconds)
     const uint64_t deadline = SDL_GetPerformanceCounter() +
                               (uint64_t) (maxSeconds * SDL_GetPerformanceFrequency());
     setAnsiFlags_Text(doc->ansiEscapes);
+    setLang_Text(doc->textLang);
     checkMissing_Text(); /* clear the flag */
     d->content = range_String(&doc->source);
     if (d->openPreId && !d->isPreformat) {
@@ -1392,6 +1395,7 @@ iBool typesetLines_Typesetter_(iTypesetter *d, int minHeight, double maxSeconds)
         doc->warnings |= missingGlyphs_GmDocumentWarning;
     }
     setAnsiFlags_Text(allowAll_AnsiFlag);
+    setLang_Text(undefined_TextLang);
     return isCaughtUp;
 }
 
@@ -1485,12 +1489,14 @@ void finish_Typesetter_(iTypesetter *d) {
     ensureParsed_GmDocument_(doc);
     iReleasePtr(&doc->archive); /* all images loaded */
     setAnsiFlags_Text(doc->ansiEscapes);
+    setLang_Text(doc->textLang);
     closeOpenPre_Typesetter_(d);
     if (d->isPaged) {
         paginate_GmDocument_(doc);
     }
     markWidePreformatted_Typesetter_(d);
     setAnsiFlags_Text(allowAll_AnsiFlag);
+    setLang_Text(undefined_TextLang);
 #if  0
     printf("[GmDocument] layout size: %zu runs (%zu bytes), layout width: %d, content width: %d\n",
            size_Array(&doc->layout),

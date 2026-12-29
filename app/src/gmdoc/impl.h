@@ -128,6 +128,7 @@ struct Impl_GmDocument {
     iString     source;     /* normalized (possibly converted) source */
     iString     mimeType;
     iString     lang;       /* from the `lang` parameter of the MIME type */
+    enum iTextLang textLang; /* declared or guessed CJK language */
     int         ansiEscapes;
     int         warnings;
     iGmImport   import;

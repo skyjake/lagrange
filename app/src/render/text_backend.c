@@ -51,6 +51,7 @@ Optimization notes:
 #include <the_Foundation/regexp.h>
 #include <the_Foundation/string.h>
 #include <lagrange/defs.h>
+#include <lagrange/lang.h>
 #include <lagrange/prefs.h>
 
 #include <SDL3/SDL_hints.h>
@@ -754,6 +755,19 @@ static const hb_script_t hbScripts_[max_Script] = {
     HB_SCRIPT_TAMIL,
 };
 
+static enum iTextLang fallbackLang_(void) {
+    const enum iTextLang uiLang = fromTag_TextLang(range_CStr(code_Lang()));
+    return uiLang ? uiLang : simplifiedChinese_TextLang;
+}
+
+static hb_language_t hbLanguage_FontRunArgs_(const iFontRunArgs *d, iRangecc text) {
+    enum iTextLang lang = d->lang;
+    if (!lang) {
+        lang = guess_TextLang(text);
+    }
+    return hb_language_from_string(tag_TextLang(lang ? lang : d->fallbackLang), -1);
+}
+
 void init_FontRun(iFontRun *d, const iFontRunArgs *args, const iRangecc text, uint32_t crc) {
     d->textCrc32 = crc;
     d->args      = *args;
@@ -774,6 +788,7 @@ void init_FontRun(iFontRun *d, const iFontRunArgs *args, const iRangecc text, ui
     init_Array(&d->buffers, sizeof(iGlyphBuffer));
     resize_Array(&d->buffers, runCount);
 #if defined (LAGRANGE_ENABLE_HARFBUZZ)
+    const hb_language_t language = hbLanguage_FontRunArgs_(args, text);
     iConstForEach(Array, i, &d->attrText.runs) {
         const iAttributedRun *run = i.value;
         iGlyphBuffer *buf = at_Array(&d->buffers, index_ArrayConstIterator(&i));
@@ -787,6 +802,7 @@ void init_FontRun(iFontRun *d, const iFontRunArgs *args, const iRangecc text, ui
         }
         hb_buffer_set_content_type(buf->hb, HB_BUFFER_CONTENT_TYPE_UNICODE);
         hb_buffer_set_direction(buf->hb, HB_DIRECTION_LTR);
+        hb_buffer_set_language(buf->hb, language);
         const hb_script_t script = hbScripts_[run->flags.script];
         if (script) {
             buf->script = script;
@@ -1233,7 +1249,9 @@ static void run_Font_(iRasterFont *d, const iRunArgs *args) {
                          current_Text()->ansiFlags,
                          isEmpty_String(escapeContext)
                              ? 0
-                             : iCrc32(cstr_String(escapeContext), size_String(escapeContext)) },
+                             : iCrc32(cstr_String(escapeContext), size_String(escapeContext)),
+                         current_Text()->lang,
+                         fallbackLang_() },
         args->text,
         &didFindCachedFontRun);
     const iAttributedText *attrText    = &fontRun->attrText;

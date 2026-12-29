@@ -27,6 +27,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include "defs.h"
 #include "gmutil.h"
 #include "media/media.h"
+#include "render/textlang.h"
 
 #include <the_Foundation/array.h>
 #include <the_Foundation/object.h>
@@ -353,6 +354,7 @@ enum iSourceFormat viewFormat_GmDocument    (const iGmDocument *);
 const iString * source_GmDocument           (const iGmDocument *);
 const iString * title_GmDocument            (const iGmDocument *);
 iRangecc        lang_GmDocument             (const iGmDocument *); /* empty if not specified */
+enum iTextLang  textLang_GmDocument         (const iGmDocument *);
 iChar           siteIcon_GmDocument         (const iGmDocument *);
 const iArray *  headings_GmDocument         (const iGmDocument *); /* array of GmHeadings */
 iBool           isCoverPage_GmDocument      (const iGmDocument *);

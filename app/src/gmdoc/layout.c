@@ -350,8 +350,10 @@ iBool continueLayout_GmDocument(iGmDocument *d, int minHeight, double maxSeconds
                 const int oldWrapWidth = d->wrapWidth;
                 d->wrapWidth = 0;
                 setAnsiFlags_Text(d->ansiEscapes);
+                setLang_Text(d->textLang);
                 determinePlainTextWrapWidth_GmDocument_(d);
                 setAnsiFlags_Text(allowAll_AnsiFlag);
+                setLang_Text(undefined_TextLang);
                 if (d->wrapWidth != oldWrapWidth) {
                     doLayout_GmDocument_(d);
                     return iTrue;

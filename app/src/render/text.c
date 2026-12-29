@@ -48,6 +48,7 @@ void init_Text(iText *d, SDL_Renderer *render, float documentFontSizeFactor) {
     d->baseFontId      = -1;
     d->baseFgColorId   = -1;
     init_String(&d->escapeContext);
+    d->lang            = undefined_TextLang;
     d->disableColorEmoji = iFalse;
 }
 
@@ -102,6 +103,10 @@ void setEscapeContext_Text(iRangecc precedingText) {
             pos = esc.range.end - 1;
         }
     }
+}
+
+void setLang_Text(enum iTextLang lang) {
+    current_Text_->lang = lang;
 }
 
 void setDisableColorEmoji_Text(iBool disable) {
