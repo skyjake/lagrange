@@ -364,6 +364,9 @@ void deinitFonts_RasterText(iRasterText *d) {
 
 void init_Font(iRasterFont *d, const iFontSpec *fontSpec, const iFontFile *fontFile,
                enum iFontSize sizeId, float height) {
+    if (!fontFile->data) {
+        allocData_FontFile((iFontFile *) fontFile); /* updates metrics, too */
+    }
     const int   scaleType  = scaleType_FontSpec(sizeId);
     const float glyphScale = fontSpec->glyphScale[scaleType];
     d->font.spec   = fontSpec;

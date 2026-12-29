@@ -68,7 +68,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <string.h>
 
 static const uint32_t magic_FtFontCache_   = 0x6C674643u; /* "lgFC" */
-static const uint32_t version_FtFontCache_ = 5u; /* bump to reset old cached data */
+static const uint32_t version_FtFontCache_ = 6u; /* bump to reset old cached data */
 
 static void extractMetrics_(FT_Library lib, const char *filePath, int colIndex,
                             iFontCacheStyle *out) {
@@ -87,6 +87,11 @@ static void extractMetrics_(FT_Library lib, const char *filePath, int colIndex,
         out->descent = (int32_t) hhea->Descender;
         out->lineGap = (int32_t) hhea->Line_Gap;
     }
+    else {
+        out->ascent  = (int32_t) face->ascender;
+        out->descent = (int32_t) face->descender;
+    }
+    out->hasColorTables = FT_HAS_COLOR(face) != 0;
     out->unitsPerEm = (int32_t) face->units_per_EM;
     FT_Set_Pixel_Sizes(face, 0, (FT_UInt) face->units_per_EM);
     if (FT_Load_Char(face, 'M', FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING) == 0) {
@@ -116,7 +121,8 @@ static iFontFile *makeFontFile_(const iFontCacheStyle *style, enum iFontStyle st
     f->unitsPerEm = style->unitsPerEm;
     f->numAxes    = style->numAxes;
     memcpy(f->axes, style->axes, sizeof(f->axes));
-    allocData_FontFile(f); /* sourceData is empty; loads via f->id file path */
+    f->hasColorTables = style->hasColorTables;
+    /* The file is opened when the font is needed; see init_Font(). */
     return f;
 }
 
@@ -612,6 +618,7 @@ static void enumerateDirectWrite_(FT_Library lib, iArray *entries_out) {
                 entry.styles[s].winDescent = entry.styles[regular_FontStyle].winDescent;
                 entry.styles[s].emAdvance  = entry.styles[regular_FontStyle].emAdvance;
                 entry.styles[s].unitsPerEm = entry.styles[regular_FontStyle].unitsPerEm;
+                entry.styles[s].hasColorTables = entry.styles[regular_FontStyle].hasColorTables;
             }
         }
         if (!isEmpty_String(&entry.styles[regular_FontStyle].identifier)) {
@@ -765,6 +772,7 @@ static void copyStyle_(iFontCacheStyle *dst, const iFontCacheStyle *src) {
     dst->unitsPerEm = src->unitsPerEm;
     dst->numAxes    = src->numAxes;
     memcpy(dst->axes, src->axes, sizeof(dst->axes));
+    dst->hasColorTables = src->hasColorTables;
 }
 
 static iBool hasAxis_(const FT_MM_Var *mm, const char *tag) {

@@ -287,7 +287,8 @@ void deallocData_FontFile(iFontFile *d) {
 
 #if defined (LAGRANGE_ENABLE_HARFBUZZ)
 hb_font_t *hbFont_FontFile(const iFontFile *d) {
-    return ftData_FontFile(d)->hbFont;
+    const iFtFontData *fd = ftData_FontFile(d);
+    return fd ? fd->hbFont : NULL;
 }
 #endif
 
@@ -880,6 +881,9 @@ static void uploadColorGlyph_(iFtText *tx, uint8_t *bgraBitmap, iRect atlasRect)
 }
 
 iBool hasColorGlyphs_FontFile(const iFontFile *d) {
+    if (!d->data && d->hasColorTables) {
+        allocData_FontFile((iFontFile *) d);
+    }
     const iFtFontData *fd = ftData_FontFile(d);
     return fd && fd->hasColorGlyphs;
 }

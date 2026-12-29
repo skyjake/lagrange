@@ -46,6 +46,7 @@ void serialize_FontCacheStyle(const iFontCacheStyle *d, iStream *out) {
         writeU32_Stream(out, d->axes[i].tag);
         writef_Stream(out, d->axes[i].value);
     }
+    writeU8_Stream(out, d->hasColorTables ? 1 : 0);
 }
 
 void deserialize_FontCacheStyle(iFontCacheStyle *d, iStream *in) {
@@ -63,6 +64,7 @@ void deserialize_FontCacheStyle(iFontCacheStyle *d, iStream *in) {
         d->axes[i].tag   = readU32_Stream(in);
         d->axes[i].value = readf_Stream(in);
     }
+    d->hasColorTables = readU8_Stream(in) != 0;
 }
 
 /*----------------------------------------------------------------------------------------------*/

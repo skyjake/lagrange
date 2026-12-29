@@ -87,6 +87,7 @@ struct Impl_FontFile {
     enum iFontStyle style;
     int             numAxes; /* variable font instance (FreeType only) */
     iFontAxis       axes[maxAxes_FontFile];
+    iBool           hasColorTables; /* known before `data` is allocated (FreeType only) */
     iBlock          sourceData;
     void *          data; /* internal data managed by Text (backend-specific)*/
     iChar        (* charMap)(iChar); /* optional remapping of characters (e.g., icon fonts) */

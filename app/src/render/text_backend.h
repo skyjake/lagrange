@@ -160,6 +160,7 @@ iLocalDef iBool isMonospaced_RasterFont(const iRasterFont *d) {
     return isMonospaced_Font(d);
 }
 
+void        allocData_FontFile  (iFontFile *); /* implemented by each raster backend */
 void        init_Font   (iRasterFont *, const iFontSpec *, const iFontFile *,
                          enum iFontSize sizeId, float height);
 void        deinit_Font (iRasterFont *);
