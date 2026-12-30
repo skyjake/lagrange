@@ -39,6 +39,26 @@
     </provides>
     <update_contact>jaakko.keranen@iki.fi</update_contact>
     <releases>
+        <release version="2.0.7" date="2026-12-30">
+            <description>
+                <ul>
+                    <li>Gopher: Type 0 links use a "document" icon.</li>
+                    <li>Release Notes popup has a toggle for disabling further popups.</li>
+                    <li>Adjusted gamepad polling for lower CPU usage when a gamepad connected.</li>
+                    <li>FreeType: Open system font files as needed for lower RAM usage.</li>
+                    <li>Fixed: Misaligned glyphs in mixed Latin/CJK text.</li>
+                    <li>Fixed: Parsing media type when opening links in the default system browser.</li>
+                    <li>Fixed: More robust sanitization of file names based on URLs (e.g., when saving to Downloads).</li>
+                    <li>Fixed: Graceful handling of too many links or preformatted blocks on a page.</li>
+                    <li>Fixed: Disallow CRLF to be decoded on a link line, producing a spurious line break in the Gemtext output.</li>
+                    <li>Fixed: Stricter limits for response header length.</li>
+                    <li>Fixed issues with handling malformed or corrupt data in ZIP archives, string escapes, percent coding, and TLS certificates.</li>
+                </ul>
+                <p>The full release notes can be viewed inside the app by opening
+                    the "about:version" page.</p>
+            </description>
+            <url>https://github.com/skyjake/lagrange/releases/tag/v2.0.7</url>
+        </release>
         <release version="2.0.6" date="2026-12-19">
             <description>
                 <ul>
@@ -201,44 +221,6 @@
                     the "about:version" page.</p>
             </description>
             <url>https://github.com/skyjake/lagrange/releases/tag/v1.21.1</url>
-        </release>
-        <release version="1.21" date="2026-08-26">
-            <description>
-                <ul>
-                    <li>Inline input prompts. By default, input prompts appear below the originating link, much like inline images. This allows accessing the rest of the page normally while entering input.</li>
-                    <li>Links marked "Assume This URL Requires Input" will pre-populate with an inline prompt UI.</li>
-                    <li>Option to choose default mode for prompts: inline, top, or bottom.</li>
-                    <li>Gopher: Support for TLS, i.e., "gophers://". Server certificates are handled similarly to Gemini, which means they are verified using TOFU and trusted root CAs.</li>
-                    <li>"Use on This Domain" in identity context menu.</li>
-                    <li>Appearance option to make scroll bars thicker.</li>
-                    <li>Input prompts are no longer strictly modal: a click outside the dialog turns the dialog non-modal, allowing normal access to page contents and links.</li>
-                    <li>Improved sidebar layout. Sidebars are now top-level siblings of the document area, which means the tab buttons don't overlap the sidebar area.</li>
-                    <li>Click middle mouse button to scroll vertically. (No longer necessary to keep holding the button down.) Middle-clicking on links and list items still behaves as before (open in background tab).</li>
-                    <li>Optional build features are listed in Debug Information. For example, whether JPEG XL support is enabled.</li>
-                    <li>Window placement is persistent also in multi-window arrangements (saved and restored).</li>
-                    <li>Placement of previously open windows is stored persistently.</li>
-                    <li>On Windows and Linux, closing the last tab no longer quits the app.</li>
-                    <li>Registered the app as a "nex://" URL handler.</li>
-                    <li>Declare the app as a "misfin://" handler in the .desktop file.</li>
-                    <li>Compatibility with OpenSSL 4.</li>
-                    <li>Updated UI translations.</li>
-                    <li>Opening ZIP archives with prepended arbitrary data (e.g., self-extracing archives).</li>
-                    <li>The redirect limit (5) only applies to Gemini, not Titan. It was being triggered by consecutive edits/uploads.</li>
-                    <li>Bookmark URI normalization issue that possibly caused duplicated bookmarks to appear.</li>
-                    <li>Gopher: Don't apply URI path normalization to selectors.</li>
-                    <li>Gopher: Parsing tilde-prefixed username from selector.</li>
-                    <li>Gopher/Finger: Spurious autoreloads due to fetched document not getting a timestamp.</li>
-                    <li>Underscore-prefix words should not break after the underscore.</li>
-                    <li>Overflowing text with "View as Plain Text".</li>
-                    <li>Improved hover highlight contrast with "Gray" UI accent color.</li>
-                    <li>Drag action in sidebar is cancelled if the sidebar is dismissed.</li>
-                    <li>Potential crash when splitting the view with multiple tabs open.</li>
-                    <li>TUI: Keep the menubar always visible (top line also used for shortcut keys).</li>
-                </ul>
-                <p>The full release notes can be viewed inside the app by opening
-                    the "about:version" page.</p>
-            </description>
-            <url>https://github.com/skyjake/lagrange/releases/tag/v1.21.0</url>
         </release>
     </releases>
 </component>
