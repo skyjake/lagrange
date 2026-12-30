@@ -1311,15 +1311,57 @@ int warnings_GmDocument(const iGmDocument *d) {
     return d->warnings;
 }
 
+static iBool isHorizontalSpace_GmDocument_(const char *start, const char *end) {
+    while (start < end && (*start == ' ' || *start == '\t')) {
+        start++;
+    }
+    return start == end;
+}
+
 iRangecc findText_GmDocument(const iGmDocument *d, const iString *text, const char *start) {
-    const char * src      = constBegin_String(&d->source);
-    const size_t startPos = (start ? start - src : 0);
-    const size_t pos =
-        indexOfCStrFromSc_String(&d->source, cstr_String(text), startPos, &iCaseInsensitive);
-    if (pos == iInvalidPos) {
+    const iRangecc src    = range_String(&d->source);
+    const size_t   textSz = size_String(text);
+    if (!textSz) {
         return iNullRange;
     }
-    return (iRangecc){ src + pos, src + pos + size_String(text) };
+    size_t pos = (start && start > src.start ? (size_t) (start - src.start) : 0);
+    pos        = indexOfCStrFromSc_String(&d->source, cstr_String(text), pos, &iCaseInsensitive);
+    if (d->format == plainText_SourceFormat) {
+        return pos == iInvalidPos
+                   ? iNullRange
+                   : (iRangecc){ src.start + pos, src.start + pos + textSz };
+    }
+    /* In rendered gemtext mode, search only visible (non-decoration) layout runs, merging
+       adjacent runs separated only by horizontal whitespace so wrapped phrases match. */
+    iRangecc span = iNullRange;
+    iConstForEach(Array, i, &d->layout) {
+        if (pos == iInvalidPos) {
+            return iNullRange;
+        }
+        const iGmRun *run = i.value;
+        if (run->flags & decoration_GmRunFlag || isMedia_GmRun(run) ||
+            isEmpty_Range(&run->text) || run->text.start < src.start || run->text.end > src.end) {
+            continue;
+        }
+        const iRangecc r = { iMax(run->text.start, src.start + pos), run->text.end };
+        if (r.start >= r.end) {
+            continue;
+        }
+        if (span.start && r.start >= span.end && isHorizontalSpace_GmDocument_(span.end, r.start)) {
+            span.end = r.end;
+        }
+        else {
+            span = r;
+        }
+        if (src.start + pos < span.start) {
+            pos = indexOfCStrFromSc_String(
+                &d->source, cstr_String(text), (size_t) (span.start - src.start), &iCaseInsensitive);
+        }
+        if (pos != iInvalidPos && src.start + pos + textSz <= span.end) {
+            return (iRangecc){ src.start + pos, src.start + pos + textSz };
+        }
+    }
+    return iNullRange;
 }
 
 iRangecc findTextBefore_GmDocument(const iGmDocument *d, const iString *text, const char *before) {
