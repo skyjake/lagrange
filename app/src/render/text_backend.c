@@ -364,6 +364,9 @@ void deinitFonts_RasterText(iRasterText *d) {
 
 void init_Font(iRasterFont *d, const iFontSpec *fontSpec, const iFontFile *fontFile,
                enum iFontSize sizeId, float height) {
+    if (!fontFile->data) {
+        allocData_FontFile((iFontFile *) fontFile); /* updates metrics, too */
+    }
     const int   scaleType  = scaleType_FontSpec(sizeId);
     const float glyphScale = fontSpec->glyphScale[scaleType];
     d->font.spec   = fontSpec;
@@ -1080,7 +1083,7 @@ void process_RunLayer_(iRunLayer *d, int layerIndex) {
             }
             iRasterFont  *runFont  = (iRasterFont *) run->font;
             const float   xOffset  = runFont->xScale * buf->glyphPos[i].x_offset;
-            float         yOffset  = runFont->yScale * buf->glyphPos[i].y_offset;
+            const float   yOffset  = runFont->yScale * buf->glyphPos[i].y_offset;
             const float   xAdvance = runFont->xScale * buf->glyphPos[i].x_advance;
             const float   yAdvance = runFont->yScale * buf->glyphPos[i].y_advance;
             const iGlyph *glyph    = glyphByIndex_Font_(runFont, glyphId);
@@ -1096,12 +1099,6 @@ void process_RunLayer_(iRunLayer *d, int layerIndex) {
                                           ? (int) (subpixel / offsetStep_Glyph_()) : 0;
             /* Glyphs that can't be shifted are placed on the nearest pixel. */
             const int   xRound      = !hasVariants && subpixel >= 0.5f ? 1 : 0;
-            if (ch == 0x3001 || ch == 0x3002) { /* Ideographic Comma and Full Stop */
-                if (yOffset == 0.0f) {
-                    yOffset = glyph->d[hoff].y + glyph->rect[hoff].size.y +
-                              glyph->d[hoff].y / 4;
-                }
-            }
             const iBool isColor = (glyph->flags & isColor_GlyphFlag) != 0;
             SDL_Rect dst;
             if (isColor) {
@@ -1122,7 +1119,8 @@ void process_RunLayer_(iRunLayer *d, int layerIndex) {
             }
             /* Align baselines of different fonts. */
             if (run->font != attrText->baseFont &&
-                ~run->font->spec->flags & auxiliary_FontSpecFlag) {
+                (~run->font->spec->flags & auxiliary_FontSpecFlag ||
+                 run->font->spec->flags & allowSpacePunct_FontSpecFlag)) {
                 const int bl1 = ((iRasterFont *) attrText->baseFont)->font.baseline +
                                 ((iRasterFont *) attrText->baseFont)->vertOffset;
                 const int bl2 = runFont->font.baseline + runFont->vertOffset;

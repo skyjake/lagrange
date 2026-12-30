@@ -51,6 +51,7 @@ struct Impl_FontCacheStyle {
     int32_t  unitsPerEm;
     int      numAxes;    /* variable font instance (FreeType only) */
     iFontAxis axes[maxAxes_FontFile];
+    iBool    hasColorTables; /* FreeType only */
 };
 
 iDeclareType(FontCacheEntry)

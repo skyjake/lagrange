@@ -33,6 +33,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <the_Foundation/stringarray.h>
 #include <the_Foundation/stringset.h>
 
+/* Identifiers are 16-bit, and iterated with 16-bit counters. */
+#define maxLinks_GmDocument         (UINT16_MAX - 1)
+#define maxPreformatted_GmDocument  (UINT16_MAX - 1)
+
 iDeclareType(GmLink)
 
 struct Impl_GmLink {

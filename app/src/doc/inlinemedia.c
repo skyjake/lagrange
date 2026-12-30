@@ -366,16 +366,22 @@ iBool handleCommand_InlineMedia(iInlineMedia *d, const char *cmd) {
             }
         }
         else if (category_GmStatusCode(code) == categoryRedirect_GmStatusCode) {
-            const int redirectCount = d->owner->fetch->redirectCount;
+            const int      redirectCount = d->owner->fetch->redirectCount;
+            const iString *srcUrl        = url_GmRequest(req->req);
+            const iString *dstUrl        = absoluteUrl_String(srcUrl, meta_GmRequest(req->req));
+            const iBool    isAllowed     = prefs_App()->allowSchemeChangingRedirect ||
+                                    equalRangeCase_Rangecc(urlScheme_String(dstUrl),
+                                                           urlScheme_String(srcUrl));
             setRedirectCount_DocumentWidget(d->owner, redirectCount + 1);
-            if (redirectCount < 5) {
+            if (redirectCount < 5 && isAllowed) {
                 /* Redo the request. */
-                iString *url = copy_String(meta_GmRequest(req->req));
+                iString *url = copy_String(dstUrl);
                 resubmitWithUrl_MediaRequest(req, url);
                 delete_String(url);
             }
             else {
-                const iGmError *err = get_GmError(tooManyRedirects_GmStatusCode);
+                const iGmError *err = get_GmError(isAllowed ? tooManyRedirects_GmStatusCode
+                                                            : schemeChangeRedirect_GmStatusCode);
                 makeSimpleMessage_Widget(format_CStr(uiTextCaution_ColorEscape "%s", err->title), err->info);
                 remove_InlineMedia(d, req->linkId);
             }

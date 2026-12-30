@@ -59,6 +59,8 @@ void        initPanels_Mobile           (iWidget *panels, iWidget *parentWidget,
                                          const iMenuItem *itemsNullTerminated,
                                          const iMenuItem *actions, size_t numActions);
 
+void        makePanelItem_Mobile        (iWidget *panel, const iMenuItem *item);
+
 iWidget *   panel_Mobile                (const iWidget *panels, size_t index);
 size_t      currentPanelIndex_Mobile    (const iWidget *panels);
 iBool       isFullSizePanel_Mobile      (const iWidget *panels);

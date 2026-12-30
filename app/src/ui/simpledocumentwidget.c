@@ -50,6 +50,7 @@ struct Impl_SimpleDocumentWidget {
     iScrollWidget *scroll;
     iWidget       *menu;
     iGmLinkId      contextLink;
+    iGmLinkId      openedLink; /* last clicked */
     int            flags;
 };
 
@@ -140,6 +141,7 @@ void init_SimpleDocumentWidget(iSimpleDocumentWidget *d) {
     d->foundMark        = iNullRange;
     d->menu             = NULL;
     d->contextLink      = 0;
+    d->openedLink       = 0;
     d->flags            = 0;
     d->view->banner     = d->banner;
     d->view->selectMark = &d->selectMark;
@@ -214,6 +216,7 @@ void setSource_SimpleDocumentWidget(iSimpleDocumentWidget *d, const iString *url
     }
     iRelease(d->view->doc);
     d->view->doc = doc;
+    d->openedLink = 0;
     /* Metrics depend on the prefs of the new document. */
     const iGmDocumentMetrics metrics = metrics_DocumentView(d->view);
     setSource_GmDocument(doc, source, &metrics, final_GmDocumentUpdate);
@@ -224,15 +227,24 @@ void clear_SimpleDocumentWidget(iSimpleDocumentWidget *d) {
     setSource_SimpleDocumentWidget(d, collectNew_String(), collectNew_String());
 }
 
+static iBool isLinkUrl_SimpleDocumentWidget_(const iSimpleDocumentWidget *d, iGmLinkId linkId,
+                                             const iString *decodedUrl) {
+    const iString *url = linkUrl_GmDocument(d->view->doc, linkId);
+    return url && equal_String(collect_String(urlDecodeExclude_String(url, "/:")), decodedUrl);
+}
+
 void scrollToLink_SimpleDocumentWidget(iSimpleDocumentWidget *d, const iString *url,
                                        iBool isSmooth) {
-    const iGmDocument *doc      = d->view->doc;
-    const iString     *canonUrl = collect_String(urlDecodeExclude_String(canonicalUrl_String(url), "/:"));
-    const iGmRunRange  runs     = runRange_GmDocument(doc);
+    const iString  *canonUrl = collect_String(urlDecodeExclude_String(canonicalUrl_String(url), "/:"));
+    const iGmLinkId opened   = d->openedLink;
+    d->openedLink = 0;
+    if (isSmooth && opened && isLinkUrl_SimpleDocumentWidget_(d, opened, canonUrl)) {
+        return; /* stays where it was clicked */
+    }
+    const iGmRunRange runs = runRange_GmDocument(d->view->doc);
     for (const iGmRun *run = runs.start; run != runs.end; run++) {
         if (run->linkId && ~run->flags & decoration_GmRunFlag &&
-            equal_String(collect_String(urlDecodeExclude_String(linkUrl_GmDocument(doc, run->linkId), "/:")),
-                         canonUrl)) {
+            isLinkUrl_SimpleDocumentWidget_(d, run->linkId, canonUrl)) {
             if (isSmooth) {
                 smoothScrollTo_DocumentView(d->view, mid_Rect(run->visBounds).y, iTrue, 400);
             }
@@ -268,6 +280,7 @@ static void updateWidth_SimpleDocumentWidget_(iSimpleDocumentWidget *d) {
 static void openLink_SimpleDocumentWidget_(iSimpleDocumentWidget *d, iGmLinkId linkId) {
     const iString *url = linkUrl_GmDocument(d->view->doc, linkId);
     if (url) {
+        d->openedLink = linkId;
         postCommandf_Root(as_Widget(d)->root,
                           "open%s url:%s",
                           d->flags & newTabLinks_SimpleDocumentWidgetFlag ? " newtab:1" : "",

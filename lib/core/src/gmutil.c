@@ -30,6 +30,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. */
 #include <the_Foundation/path.h>
 #include <the_Foundation/regexp.h>
 
+#include <ctype.h>
+
 iRegExp *newGemtextLink_RegExp(void) {
     return new_RegExp("=>\\s*([^\\s]+)(\\s.*)?", 0);
 }
@@ -921,6 +923,12 @@ const iString *canonicalUrl_String(const iString *d) {
 iRangecc mediaTypeWithoutParameters_Rangecc(iRangecc mime) {
     iRangecc part = iNullRange;
     nextSplit_Rangecc(mime, ";", &part);
+    for (const char *ch = part.start; ch < part.end; ch++) {
+        if (isspace((unsigned char) *ch)) {
+            part.end = ch;
+            break;
+        }
+    }
     return part;
 }
 

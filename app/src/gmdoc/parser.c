@@ -87,6 +87,9 @@ static void loadEmbeddedImage_GmParser_(iGmDocument *d, iGmLinkId linkId, const 
 
 static void addLink_GmDocument_(iGmDocument *d, iRangecc line) {
     /* Links are numbered in source order; invalid links are not added. */
+    if (size_PtrArray(&d->links) >= maxLinks_GmDocument) {
+        return;
+    }
     static iRegExp *pattern_;
     static iRegExp *spartanQueryPattern_;
     if (!pattern_) {
@@ -150,6 +153,9 @@ static void addLink_GmDocument_(iGmDocument *d, iRangecc line) {
                 setScheme_GmLink_(link, gopher_GmLinkScheme);
                 if (startsWith_Rangecc(parts.path, "/7")) {
                     link->flags |= query_GmLinkFlag;
+                }
+                else if (startsWith_Rangecc(parts.path, "/0")) {
+                    link->flags |= textFile_GmLinkFlag;
                 }
             }
             else if (equalCaseFast_Rangecc(parts.scheme, "finger")) {
@@ -259,7 +265,7 @@ static void addLink_GmDocument_(iGmDocument *d, iRangecc line) {
                          ((scheme == mailto_GmLinkScheme || scheme == misfin_GmLinkScheme) &&
                           icon == 0x1f4e7 /* envelope */))) {
                         if (isRegionalIndicatorLetter_Char_(icon)) {
-                            iChar combo;
+                            iChar combo = 0;
                             int   len2 =
                                 decodeBytes_MultibyteChar(desc.start + len, desc.end, &combo);
                             if (isRegionalIndicatorLetter_Char_(combo)) {
@@ -297,6 +303,11 @@ static void addLink_GmDocument_(iGmDocument *d, iRangecc line) {
 static void beginPreformatted_GmDocument_(iGmDocument *d, iRangecc line, const iArray *oldPreMeta) {
     iGmParser *p = &d->parser;
     const size_t preIndex = size_Array(&d->preMeta);
+    p->isPreformat = iTrue;
+    if (preIndex >= maxPreformatted_GmDocument) {
+        p->preId = maxPreformatted_GmDocument; /* extend the last one */
+        return;
+    }
     iGmPreMeta meta = { .bounds = line };
     meta.contents = (iRangecc){ line.end + 1, line.end + 1 };
     meta.altText  = line;
@@ -309,8 +320,7 @@ static void beginPreformatted_GmDocument_(iGmDocument *d, iRangecc line, const i
         meta.flags |= folded_GmPreMetaFlag;
     }
     pushBack_Array(&d->preMeta, &meta);
-    p->isPreformat = iTrue;
-    p->preId       = size_Array(&d->preMeta);
+    p->preId = size_Array(&d->preMeta);
 }
 
 static void updateContext_GmParser_(iGmParser *d, size_t offset, iBool enablesIndents,

@@ -86,6 +86,7 @@ void init_FontFile(iFontFile *d) {
     init_Block(&d->sourceData, 0);
     d->data    = NULL;
     d->charMap = NULL;
+    d->hasColorTables = iFalse;
 }
 
 static void load_FontFile_(iFontFile *d, const iBlock *data) {
