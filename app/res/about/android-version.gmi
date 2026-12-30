@@ -11,6 +11,7 @@
 * Fixed: Disallow CRLF to be decoded on a link line, producing a spurious line break in the Gemtext output.
 * Fixed: Stricter limits for response header length.
 * Fixed issues with handling malformed or corrupt data in ZIP archives, string escapes, percent coding, and TLS certificates.
+* Upgraded OpenSSL.
 
 ## 2.0.6
 * Tall images are not downscaled to screen height. Instead, to facilitate vertical scrolling, they are limited by screen width and total pixel area. Paged view still fits the image onto one page.
