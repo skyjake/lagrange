@@ -697,6 +697,9 @@ void openMenuFlags_Widget(iWidget *d, iInt2 windowCoord, int menuOpenFlags) {
 }
 
 void openMenuAnchorFlags_Widget(iWidget *d, iRect windowAnchorRect, int menuOpenFlags) {
+    if (isAppleMobile_Platform() && flags_Widget(d) & nativeMenu_WidgetFlag) {
+        return; /* only the system can open and close it */
+    }
     const iBool postCommands  = (menuOpenFlags & postCommands_MenuOpenFlags) != 0;
     /* On touch devices, the menu is focused only for navigating with a gamepad. */
     const iBool isMenuFocused = ((menuOpenFlags & setFocus_MenuOpenFlags) ||

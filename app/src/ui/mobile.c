@@ -1421,6 +1421,12 @@ static iBool isCoveredOnTop_SystemMenu_(const iWidget *button) {
     return iFalse;
 }
 
+static iBool isNonModalSheet_(const iWidget *d) {
+    /* For example, an input prompt that has been tapped outside of. */
+    return (d->flags2 & sheet_WidgetFlag2) && (~d->flags & mouseModal_WidgetFlag) &&
+           (~d->flags2 & fadeBackground_WidgetFlag2);
+}
+
 void updateAfterBoundsChange_SystemMenu(iWidget *owner) {
     iAssert(isSupported_SystemMenu());
     //printf("updating bounds of sysmenu owner %p\n", owner);
@@ -1436,7 +1442,7 @@ void updateAfterBoundsChange_SystemMenu(iWidget *owner) {
         if (!isVisible_Widget(parent) || isDisabled_Widget(parent) ||
             isCoveredOnTop_SystemMenu_(parent) ||
             /* other focus root blocks the parent? */
-            (menuFocusRoot != activeFocusRoot &&
+            (menuFocusRoot != activeFocusRoot && !isNonModalSheet_(activeFocusRoot) &&
              !(hasParent_Widget(menuFocusRoot, activeFocusRoot) ||
                userData_Object(parent) == activeFocusRoot /* navigation bar buttons */))) {
             setHidden_SystemMenu(owner, iTrue);
